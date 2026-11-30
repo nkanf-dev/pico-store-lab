@@ -256,7 +256,9 @@ main { flex: 1 0 auto; }
   margin: 20px 0 0;
 }
 .store-filter-bar {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, calc((33.3333cqw - 2px) / 3));
+  justify-content: start;
   width: 33.3333%;
   flex: 0 0 33.3333%;
   max-width: none;
@@ -264,7 +266,8 @@ main { flex: 1 0 auto; }
   border: 1px solid var(--rule);
   background: var(--paper);
 }
-.store-filter { position: relative; flex: 1; min-width: 0; border-right: 1px solid var(--rule); }
+.all-apps-filter, .favorites-filter-panel { container-type: inline-size; }
+.store-filter { position: relative; width: calc((33.3333cqw - 2px) / 3); min-width: 0; border-right: 1px solid var(--rule); }
 .store-filter:last-child { border-right: 0; }
 .store-filter select {
   width: 100%;
@@ -306,6 +309,7 @@ main { flex: 1 0 auto; }
   letter-spacing: normal;
   cursor: pointer;
 }
+#favorites-sort { padding: 0 30px 0 10px; }
 #all-apps-sort:hover { background-color: #deded4; }
 #search-status { min-height: 20px; margin: 0; color: var(--muted); font-size: 12px; }
 #search-status:empty { display: none; }
@@ -470,10 +474,10 @@ html[lang="zh-CN"] .store-row-head { letter-spacing: normal; text-transform: non
 }
 .store-region-badge.region-global { color: #575c54; }
 .store-region-badge.region-cn { color: var(--red); }
-.favorites-filter-panel .favorites-filter-cluster { display: flex; width: 33.3333%; flex: 0 0 33.3333%; border: 1px solid var(--rule); background: var(--paper); }
-.favorites-filter-panel .favorites-region-filter { width: 117.9px; margin-left: 8px; border: 1px solid var(--rule); }
+.favorites-filter-panel .favorites-filter-cluster { display: grid; grid-template-columns: repeat(4, calc((33.3333cqw - 2px) / 3)); width: auto; flex: 0 0 auto; border: 1px solid var(--rule); background: var(--paper); }
+.favorites-filter-panel .favorites-region-filter { width: auto; border: 0; }
 @media (max-width: 620px) {
-  .favorites-filter-panel .favorites-filter-cluster { width: 100%; flex: 0 0 100%; }
+  .favorites-filter-panel .favorites-filter-cluster { width: 100%; flex: 0 0 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .store-filter { width: auto; }
 }
 @media (max-width: 700px) {

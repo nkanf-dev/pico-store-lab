@@ -314,7 +314,8 @@ function favoritesFilterMenus(lang) {
 <label class="store-filter"><select id="favorites-category" aria-label="${zh ? '分类' : 'Category'}">${categoryMenuOptions(lang)}</select></label>
 <label class="store-filter"><select id="favorites-price" aria-label="${zh ? '价格' : 'Price'}"><option value="all">${zh ? '全部价格' : 'All prices'}</option><option value="free">${zh ? '免费' : 'Free'}</option><option value="paid">${zh ? '付费' : 'Paid'}</option></select></label>
 <label class="store-filter"><select id="favorites-sort" aria-label="${zh ? '排序' : 'Sort'}"><option value="comprehensive">${zh ? '综合排序' : 'Recommended'}</option><option value="updated">${zh ? '最近更新' : 'Recently updated'}</option><option value="rating">${zh ? '评分优先' : 'Top rated'}</option><option value="price">${zh ? '价格从低到高' : 'Price low to high'}</option><option value="name">${zh ? '名称 A-Z' : 'Name A-Z'}</option></select></label>
-</div><label class="store-filter favorites-region-filter"><select id="favorites-region-filter" aria-label="${zh ? '区域' : 'Region'}"><option value="all">${zh ? '全部区域' : 'All regions'}</option><option value="global">${zh ? '全球' : 'Global'}</option><option value="cn">${zh ? '中国' : 'China'}</option></select></label>${viewSwitch(lang, 'favorites')}</div>`;
+<label class="store-filter favorites-region-filter"><select id="favorites-region-filter" aria-label="${zh ? '区域' : 'Region'}"><option value="all">${zh ? '全部区域' : 'All regions'}</option><option value="global">${zh ? '全球' : 'Global'}</option><option value="cn">${zh ? '中国' : 'China'}</option></select></label>
+</div>${viewSwitch(lang, 'favorites')}</div>`;
 }
 
 function searchPageBody(lang) {
