@@ -1,0 +1,81 @@
+name: Deploy website
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply_migrations:
+        description: Apply remote D1 migrations before deploy
+        type: boolean
+        default: true
+      submit_indexnow:
+        description: Submit public page URLs to IndexNow after deploy
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: website-production
+      url: https://pico.kanglives.top/
+    concurrency:
+      group: deploy-website
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '25'
+          cache: npm
+      - name: Install dependencies and verify website
+        run: |
+          npm ci --ignore-scripts
+          npm test
+          npm run typecheck -w @nkanf-dev/pico-store-sdk
+      - name: Check Cloudflare credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "Configure CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the website-production environment secrets." >&2
+            exit 1
+          fi
+      - name: Install Wrangler
+        run: npm install --global wrangler@4
+      - name: Apply D1 migrations
+        if: ${{ inputs.apply_migrations }}
+        working-directory: apps/website
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 migrations apply pico-store-lab-releases --remote
+      - name: Deploy Worker and static assets
+        working-directory: apps/website
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler deploy
+      - name: Verify deployed site
+        run: |
+          set -euo pipefail
+          for url in             "https://pico.kanglives.top/"             "https://pico.kanglives.top/api/catalog"             "https://pico.kanglives.top/api/releases"             "https://pico.kanglives.top/api/account/session"
+          do
+            code="$(curl --silent --show-error --retry 3 --retry-delay 2 --output /dev/null --write-out '%{http_code}' "$url")"
+            echo "$code $url"
+            [ "$code" = "200" ]
+          done
+          download_code="$(curl --silent --show-error --retry 3 --retry-delay 2 --output /dev/null --write-out '%{http_code}' "https://pico.kanglives.top/api/download/info?itemId=7288745304105664518&package=com.vrchat.android")"
+          echo "$download_code /api/download/info (unauthenticated)"
+          [ "$download_code" = "401" ]
+      - name: Submit public URLs to IndexNow
+        if: ${{ inputs.submit_indexnow }}
+        working-directory: apps/website
+        run: node scripts/submit-indexnow.mjs
