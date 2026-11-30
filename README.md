@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/nkanf-dev/pico-store-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/nkanf-dev/pico-store-lab/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-b13a22.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/nkanf-dev/pico-store-lab?include_prereleases&color=b13a22)](https://github.com/nkanf-dev/pico-store-lab/releases)
+[![Release](https://img.shields.io/github/v/release/nkanf-dev/pico-store-lab?include_prereleases\&color=b13a22)](https://github.com/nkanf-dev/pico-store-lab/releases)
 
 [简体中文](README.zh-CN.md) · [Website](https://pico.kanglives.top/en/) · [Installation guide](https://pico.kanglives.top/en/guides/install-global-apps/) · [Download a client](https://pico.kanglives.top/en/download/)
 
@@ -35,6 +35,7 @@ On the China storefront, JigSpace and WPS Office stay in the first and third rec
 ![Favorites page with saved apps, region filters and view controls](assets/screenshots/website-favorites-en.webp)
 
 <a id="player-guide"></a>
+
 ## Download and install
 
 You’ll need a **PICO global account**. Don’t have one? [Register on PICO’s website](https://sso-global.picoxr.com/) by choosing **Sign Up**, then return here to sign in.
@@ -52,7 +53,7 @@ App availability depends on your account’s region. For paid apps, purchase the
 
 If the email hasn’t arrived, check your spam folder and confirm you entered the email used for your PICO global account.
 
-**China store.** The web download panel has a **Global / China** switch. Choose **China** to search the China store (`appstore-cn.picoxr.com`) and sign in with a China mobile number: enter the number (the country code defaults to 86), choose **Send code**, then enter the SMS code and choose **Sign in**. Searching and viewing app details works without signing in; downloading requires a China sign-in. Global (email) and China (mobile) sessions are stored separately, so you can remain signed in to both and each download is authorized against its own region. SMS codes are sent through PICO's Matrix service and may be rate-limited; if sending fails, wait and retry instead of requesting codes repeatedly. Don't have a China account yet? Register first on the [official PICO passport site](https://sso.picoxr.com/passport).
+**China store.** The web download panel has a **Global / China** switch. Choose **China** to search the China store (`appstore-cn.picoxr.com`) and sign in with a China mobile number: enter the number (the country code defaults to 86), choose **Send code**, then enter the SMS code and choose **Sign in**. Searching and viewing app details works without signing in; downloading requires a China sign-in. Global (email) and China (mobile) sessions are stored separately, so you can remain signed in to both and each download is authorized against its own region. Don't have a China account yet? Register first on the [official PICO passport site](https://sso.picoxr.com/passport).
 
 ![Web download panel with app version, file size and download buttons](assets/screenshots/web-download-en.webp)
 
@@ -61,12 +62,10 @@ If the email hasn’t arrived, check your spam folder and confirm you entered th
 Install PICO Store Lab on your headset once, then use it to find and install apps without a computer.
 
 1. Download `pico-store-android.apk` from the [latest release](https://github.com/nkanf-dev/pico-store-lab/releases/latest). Open it with your headset’s APK installer, if available, or install it from a computer with ADB:
-
    ```sh
    adb devices                         # accept the USB debugging prompt in the headset
    adb install -r pico-store-android.apk
    ```
-
 2. Open **PICO Store Lab** from **Unknown Sources** in your headset’s app library. The section name may vary by PICO OS version.
 3. Search for an app and sign in using your PICO global account email and verification code.
 4. Choose **Get** for a free app or **Download** for one you already own. When prompted, allow PICO Store Lab to install apps and confirm the installation.
@@ -76,11 +75,11 @@ Install PICO Store Lab on your headset once, then use it to find and install app
 
 Download the installer for your computer and open **PICO Store Lab** to search, sign in, and download apps.
 
-| System | x64 / Intel | ARM64 / Apple silicon |
-| --- | --- | --- |
-| Windows | [Windows x64](https://github.com/nkanf-dev/pico-store-lab/releases/latest/download/pico-store-desktop-windows-x64.exe) | [Windows ARM64](https://github.com/nkanf-dev/pico-store-lab/releases/latest/download/pico-store-desktop-windows-arm64.exe) |
-| macOS | [macOS x64](https://github.com/nkanf-dev/pico-store-lab/releases/latest/download/pico-store-desktop-macos-x64.dmg) | [macOS ARM64](https://github.com/nkanf-dev/pico-store-lab/releases/latest/download/pico-store-desktop-macos-arm64.dmg) |
-| Linux | [Linux x64](https://github.com/nkanf-dev/pico-store-lab/releases/latest/download/pico-store-desktop-linux-x64.AppImage) | [Linux ARM64](https://github.com/nkanf-dev/pico-store-lab/releases/latest/download/pico-store-desktop-linux-arm64.AppImage) |
+| System  | x64 / Intel                                                                                                             | ARM64 / Apple silicon                                                                                                       |
+| ------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Windows | [Windows x64](https://github.com/nkanf-dev/pico-store-lab/releases/latest/download/pico-store-desktop-windows-x64.exe)  | [Windows ARM64](https://github.com/nkanf-dev/pico-store-lab/releases/latest/download/pico-store-desktop-windows-arm64.exe)  |
+| macOS   | [macOS x64](https://github.com/nkanf-dev/pico-store-lab/releases/latest/download/pico-store-desktop-macos-x64.dmg)      | [macOS ARM64](https://github.com/nkanf-dev/pico-store-lab/releases/latest/download/pico-store-desktop-macos-arm64.dmg)      |
+| Linux   | [Linux x64](https://github.com/nkanf-dev/pico-store-lab/releases/latest/download/pico-store-desktop-linux-x64.AppImage) | [Linux ARM64](https://github.com/nkanf-dev/pico-store-lab/releases/latest/download/pico-store-desktop-linux-arm64.AppImage) |
 
 - **Windows:** Run the installer, then open the app from the Start menu.
 - **macOS:** Open the DMG and drag the app into Applications.
@@ -154,15 +153,15 @@ Global and China sign-ins stay separate; omit `--region` to continue using the g
 
 PICO Store Lab includes SDKs for searching apps, retrieving app details, email sign-in, and downloads. See each package’s README for examples and configuration.
 
-| Component | Description | Install |
-| --- | --- | --- |
-| [TypeScript SDK](packages/ts/README.md) | Node.js client and the SDK used by the website | `npm install @nkanf-dev/pico-store-sdk` |
-| [Python SDK](packages/python/README.md) | Python client and CLI | `pip install pico-store-lab` |
-| [Rust SDK](packages/rust/README.md) | Rust client used by the desktop app | `cargo add pico-store-lab` |
-| [Kotlin SDK](packages/kotlin/README.md) | Kotlin client used by the Android app | — |
-| [Website](apps/website) | Chinese and English app catalog and web downloads | — |
-| [Desktop app](apps/desktop-rs) | Native GPUI desktop app | `cargo install pico-store-desktop --locked` |
-| [Android app](apps/android) | Browse, download, and install apps on a PICO headset | — |
+| Component                               | Description                                          | Install                                     |
+| --------------------------------------- | ---------------------------------------------------- | ------------------------------------------- |
+| [TypeScript SDK](packages/ts/README.md) | Node.js client and the SDK used by the website       | `npm install @nkanf-dev/pico-store-sdk`     |
+| [Python SDK](packages/python/README.md) | Python client and CLI                                | `pip install pico-store-lab`                |
+| [Rust SDK](packages/rust/README.md)     | Rust client used by the desktop app                  | `cargo add pico-store-lab`                  |
+| [Kotlin SDK](packages/kotlin/README.md) | Kotlin client used by the Android app                | —                                           |
+| [Website](apps/website)                 | Chinese and English app catalog and web downloads    | —                                           |
+| [Desktop app](apps/desktop-rs)          | Native GPUI desktop app                              | `cargo install pico-store-desktop --locked` |
+| [Android app](apps/android)             | Browse, download, and install apps on a PICO headset | —                                           |
 
 ### Local development
 
