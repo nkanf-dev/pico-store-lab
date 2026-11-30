@@ -588,11 +588,11 @@ html[lang="zh-CN"] .store-row-head { letter-spacing: normal; text-transform: non
 .page-search[data-view="compact"] .store-row > :nth-child(4),
 .page-search[data-view="compact"] .store-row > :nth-child(6) { display: none; }
 .page-favorites[data-view="compact"] .store-row {
-  grid-template-columns: minmax(0, 1fr) 56px 88px 20px;
+  grid-template-columns: minmax(0, 1fr) 56px 88px 70px 20px;
 }
-.page-favorites[data-view="compact"] .store-row > :nth-child(3),
 .page-favorites[data-view="compact"] .store-row > :nth-child(4),
-.page-favorites[data-view="compact"] .store-row > :nth-child(6) { display: none; }
+.page-favorites[data-view="compact"] .store-row > :nth-child(5),
+.page-favorites[data-view="compact"] .store-row > :nth-child(7) { display: none; }
 .page-all-apps[data-view="compact"] .store-art,
 .page-favorites[data-view="compact"] .store-art,
 .page-search[data-view="compact"] .store-art { flex-basis: 32px; width: 32px; height: 32px; border-radius: 6px !important; }
