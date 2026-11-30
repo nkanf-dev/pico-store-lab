@@ -599,7 +599,7 @@ html[lang="zh-CN"] .store-row-head { letter-spacing: normal; text-transform: non
 .page-search[data-view="compact"] .store-naming strong { font-size: 13px; }
 
 /* Detail pages keep the store chrome but stay focused on one app. */
-.page-app .breadcrumbs { max-width: 1280px; margin: 0 auto; }
+.page-app .breadcrumbs { max-width: none; margin: 0; }
 .page-app .app-detail { padding-top: 26px; }
 .page-app .downloader { background: var(--paper); border-top: 1px solid var(--rule); }
 .page-app .downloader-panel { border-color: var(--line); background: var(--paper-alt); }
