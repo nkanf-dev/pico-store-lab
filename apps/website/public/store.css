@@ -522,7 +522,7 @@ html[lang="zh-CN"] .store-row-head { letter-spacing: normal; text-transform: non
 .page-search[data-view="grid"] #search-results {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(238px, 1fr));
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--ink);
 }
 .page-all-apps[data-view="grid"] .store-row-head,
 .page-favorites[data-view="grid"] .store-row-head,
@@ -535,9 +535,10 @@ html[lang="zh-CN"] .store-row-head { letter-spacing: normal; text-transform: non
   align-content: flex-start;
   gap: 8px 12px;
   min-height: 150px;
-  margin: -1px 0 0 -1px;
+  margin: 0 0 0 -1px;
   padding: 18px;
   border: 1px solid var(--line);
+  border-top: 0;
 }
 .page-all-apps[data-view="grid"] .store-row-base,
 .page-all-apps[data-view="grid"] .store-row-alt,
