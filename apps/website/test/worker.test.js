@@ -133,7 +133,7 @@ test('Virtual Desktop and sign-in guides are available in both languages', () =>
     assert.match(home, /class="hero-art"/);
     assert.doesNotMatch(home, /class="art-caption"/);
     assert.doesNotMatch(home, /PICO STORE LAB \/ OPEN SOURCE/);
-    if (!prefix) assert.match(home, /官方写着“不兼容”/);
+    if (!prefix) assert.match(home, /一台头显，/);
     assert.match(app, /Virtual Desktop/);
     assert.match(app, /"price":""/);
     assert.match(app, /class="adapted-download-notice"/);
@@ -171,10 +171,15 @@ test('standalone search, catalog and detail pages render their own controls', ()
     assert.match(allAppsHtml, /id="all-apps-results"/);
     assert.match(favoritesHtml, /id="favorites-results"/);
     assert.match(favoritesHtml, /id="favorites-count"/);
+    assert.match(favoritesHtml, /id="favorites-search-form"/);
+    assert.match(favoritesHtml, /id="favorites-region-filter"/);
     assert.match(favoritesHtml, /href="[^"]*\/favorites\/"[^>]*class="active"/);
-    assert.match(favoritesHtml, /PICO STORE LAB \/ (?:收藏|FAVORITES)/);
-    assert.match(guideHtml, /<p class="eyebrow"><span class="indicator"><\/span>PICO STORE LAB \//);
-    assert.match(allAppsHtml, /<p class="eyebrow"><span class="indicator"><\/span>PICO STORE LAB \//);
+    assert.doesNotMatch(favoritesHtml, /PICO STORE LAB ·/);
+    assert.doesNotMatch(favoritesHtml, /id="device-select"/);
+    assert.doesNotMatch(favoritesHtml, /id="region-global"/);
+    assert.doesNotMatch(guideHtml, /PICO STORE LAB ·/);
+    assert.doesNotMatch(allAppsHtml, /PICO STORE LAB ·/);
+    assert.match(searchHtml, /id="search-count"/);
     assert.match(allAppsHtml, /id="device-select"/);
     assert.doesNotMatch(allAppsHtml, /all-apps-filter-toggle|all-apps-filter-panel/);
     assert.match(allAppsHtml, /class="all-apps-filter">\s*<form id="all-apps-search-form"/);
@@ -198,7 +203,8 @@ test('standalone search, catalog and detail pages render their own controls', ()
     assert.match(allAppsScript, /pageSize/);
     assert.doesNotMatch(allAppsHtml, /id="all-apps-query"/);
     assert.doesNotMatch(allAppsHtml, /id="all-apps-pagination"/);
-    assert.doesNotMatch(allAppsHtml, /class="store-toolbar"/);
+    assert.match(allAppsHtml, /class="store-toolbar"/);
+    assert.match(allAppsHtml, /data-view-switch data-view-page="all-apps"/);
     assert.match(detailHtml, /id="app-breadcrumb-link"/);
     assert.match(detailHtml, /class="app-guide"/);
   }
@@ -488,6 +494,10 @@ test('the all-apps endpoint aggregates section pages and supports time/name/rati
       assert.deepEqual(updatedBody.items.map(item => item.name), ['Beta', 'Gamma', 'Alpha']);
       assert.equal(updatedBody.items[0].updatedAt, 200);
       assert.deepEqual(sectionCalls, [{ section: 51, page: 1 }]);
+
+      const comprehensive = await (await worker.fetch(request('/api/apps?region=global&sort=comprehensive'), env)).json();
+      assert.deepEqual(comprehensive.items.map(item => item.name), ['Alpha', 'Beta', 'Gamma']);
+      assert.deepEqual(comprehensive.items.map(item => item.officialRank), [0, 1, 2]);
 
       const rating = await (await worker.fetch(request('/api/apps?region=global&sort=rating'), env)).json();
       assert.deepEqual(rating.items.map(item => item.name), ['Beta', 'Alpha', 'Gamma']);

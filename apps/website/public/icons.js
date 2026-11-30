@@ -1,25 +1,72 @@
 (() => {
   const cache = new Map();
+  const fallbackTimers = new WeakMap();
+  const PLACEHOLDER = '/icon-placeholder.svg';
 
-  function region() {
+  function regionFrom(options) {
+    if (options?.region === 'cn' || options?.region === 'global') return options.region;
     const value = new URLSearchParams(location.search).get('region');
     if (value === 'cn' || value === 'global') return value;
     return localStorage.getItem('pico-store-region') === 'cn' ? 'cn' : 'global';
   }
 
-  function device() {
-    const value = new URLSearchParams(location.search).get('device');
-    return value || localStorage.getItem('pico-store-device') || 'A9210';
+  function deviceFrom(options) {
+    return options?.device || new URLSearchParams(location.search).get('device') ||
+      localStorage.getItem('pico-store-device') || 'A9210';
   }
 
-  function key(itemId, regionValue = region()) {
+  function key(itemId, regionValue = regionFrom()) {
     return `${regionValue}|${itemId}`;
   }
 
+  // A square URL is only an icon when it lives under /icon/ or /app_icon/.
+  // /cover_art/square/ is marketing art and must never fill an icon slot.
+  function iconLike(value) {
+    if (typeof value !== 'string' || !value) return false;
+    try {
+      const url = new URL(value, location.origin);
+      const path = url.pathname.toLowerCase();
+      return !path.includes('/cover_art/') && (path.includes('/icon/') || path.includes('/app_icon/'));
+    } catch { return false; }
+  }
+
   function apply(itemId, url) {
+    if (!iconLike(url)) return;
     for (const image of document.querySelectorAll(`img[data-pico-icon="${CSS.escape(String(itemId))}"]`)) {
+      const timer = fallbackTimers.get(image);
+      if (timer) clearTimeout(timer);
+      fallbackTimers.delete(image);
       if (image.src !== url) image.src = url;
+      image.dataset.picoReady = 'true';
+      image.hidden = false;
+      image.closest('.store-art, .search-card-art, .card-art')?.querySelector('.store-art-fallback, .icon-fallback')?.setAttribute('hidden', '');
     }
+  }
+
+  // After a short grace period, show the square cover as a readable fallback.
+  // The real icon still replaces it whenever the batch lookup finishes.
+  function fallback(image, url, delay = 600) {
+    if (!image || !url) return;
+    let safeUrl;
+    try {
+      const parsed = new URL(url, location.origin);
+      if (!['http:', 'https:'].includes(parsed.protocol)) return;
+      safeUrl = parsed.href;
+    } catch { return; }
+    if (iconLike(safeUrl)) {
+      if (image.src !== safeUrl) image.src = safeUrl;
+      image.dataset.picoReady = 'true';
+      return;
+    }
+    const existing = fallbackTimers.get(image);
+    if (existing) clearTimeout(existing);
+    const timer = setTimeout(() => {
+      fallbackTimers.delete(image);
+      if (!image.isConnected || image.dataset.picoReady === 'true') return;
+      if (image.src !== safeUrl) image.src = safeUrl;
+      image.dataset.picoFallback = 'true';
+    }, delay);
+    fallbackTimers.set(image, timer);
   }
 
   async function request(entries, regionValue, deviceValue) {
@@ -39,12 +86,12 @@
     }
   }
 
-  // Resolve every item's detail-page app icon before the caller renders a list.
-  // Returns after the batch lookups settle (or time out) so the first paint
-  // already uses the detail icon instead of the square cover art.
-  async function resolve(items) {
-    const regionValue = region();
-    const deviceValue = device();
+  // Resolve icons in small batches and paint each batch as soon as it arrives.
+  // Callers render rows immediately with the P/ placeholder, so a slow upstream
+  // detail lookup never blocks the list or flashes square cover art.
+  async function resolve(items, options = {}) {
+    const regionValue = regionFrom(options);
+    const deviceValue = deviceFrom(options);
     const pending = new Map();
     for (const item of items || []) {
       if (!item?.itemId || !item.packageName) continue;
@@ -53,14 +100,19 @@
         apply(item.itemId, cached);
         continue;
       }
+      if (iconLike(item.iconUrl)) {
+        apply(item.itemId, item.iconUrl);
+        continue;
+      }
       pending.set(String(item.itemId), item.packageName);
     }
     const entries = [...pending.entries()];
-    for (let index = 0; index < entries.length; index += 50) {
-      const chunk = entries.slice(index, index + 50);
+    const batchSize = options.batchSize || 20;
+    for (let index = 0; index < entries.length; index += batchSize) {
+      const chunk = entries.slice(index, index + batchSize);
       const icons = await request(chunk, regionValue, deviceValue);
       for (const [itemId, url] of Object.entries(icons)) {
-        if (typeof url !== 'string' || !url) continue;
+        if (!iconLike(url)) continue;
         cache.set(key(itemId, regionValue), url);
         apply(itemId, url);
       }
@@ -68,31 +120,40 @@
     return cache;
   }
 
-  // Static cards (built into the HTML) start hidden until their detail icon is
-  // resolved, so the square cover never flashes before the real icon.
-  async function scan() {
-    const images = [...document.querySelectorAll('img[data-pico-icon][data-pico-package]')];
-    if (!images.length) return;
-    await resolve(images.map(image => ({
-      itemId: image.dataset.picoIcon,
-      packageName: image.dataset.picoPackage,
-    })));
-    for (const image of images) image.dataset.picoReady = 'true';
-  }
-
   window.PicoStoreIcons = {
-    url(item) {
-      return cache.get(key(item?.itemId)) || item?.iconUrl || '';
+    placeholder: PLACEHOLDER,
+    iconLike,
+    fallback,
+    url(item, regionValue) {
+      const cached = cache.get(key(item?.itemId, regionValue));
+      if (cached) return cached;
+      return iconLike(item?.iconUrl) ? item.iconUrl : '';
     },
     resolve,
-    // Fire-and-forget fallback for places that upgrade an already-rendered list.
-    upgrade: items => { resolve(items); },
-    scan,
+    upgrade: (items, options) => { resolve(items, options); },
+    async scan() {
+      const images = [...document.querySelectorAll('img[data-pico-icon][data-pico-package]')];
+      if (!images.length) return;
+      const groups = new Map();
+      for (const image of images) {
+        const regionValue = image.dataset.picoRegion === 'cn' || image.dataset.picoRegion === 'global'
+          ? image.dataset.picoRegion
+          : regionFrom();
+        if (image.dataset.picoCover) fallback(image, image.dataset.picoCover);
+        if (!groups.has(regionValue)) groups.set(regionValue, []);
+        groups.get(regionValue).push({
+          itemId: image.dataset.picoIcon,
+          packageName: image.dataset.picoPackage,
+          iconUrl: image.dataset.picoIconUrl || image.getAttribute('src') || '',
+        });
+      }
+      await Promise.all([...groups.entries()].map(([regionValue, items]) => resolve(items, { region: regionValue })));
+    },
   };
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => setTimeout(scan, 0), { once: true });
+    document.addEventListener('DOMContentLoaded', () => setTimeout(() => window.PicoStoreIcons.scan(), 0), { once: true });
   } else {
-    setTimeout(scan, 0);
+    setTimeout(() => window.PicoStoreIcons.scan(), 0);
   }
 })();

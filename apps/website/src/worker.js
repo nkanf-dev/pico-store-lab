@@ -162,8 +162,14 @@ async function fetchSectionPageItems(sectionId, region, language, deviceName, fe
 function sortAppList(items, sort, region) {
   const byUpdated = (a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0);
   const byName = (a, b) => a.name.localeCompare(b.name, region === 'cn' ? 'zh-CN' : 'en');
+  const byPrice = (a, b) => (Number(a.price) || 0) - (Number(b.price) || 0);
+  // PICO's section order is the closest thing to its "comprehensive" ranking;
+  // keep the upstream position instead of inventing a score of our own.
+  const byComprehensive = (a, b) => (a.officialRank ?? Number.MAX_SAFE_INTEGER) - (b.officialRank ?? Number.MAX_SAFE_INTEGER);
+  if (sort === 'comprehensive') return items.sort((a, b) => byComprehensive(a, b) || byUpdated(a, b) || byName(a, b));
   if (sort === 'name') return items.sort((a, b) => byName(a, b) || byUpdated(a, b));
   if (sort === 'rating') return items.sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || byUpdated(a, b));
+  if (sort === 'price') return items.sort((a, b) => byPrice(a, b) || byName(a, b));
   return items.sort((a, b) => byUpdated(a, b) || byName(a, b));
 }
 
@@ -187,10 +193,11 @@ async function loadAllApps(region, language = 'zh', device = DEFAULT_DEVICE, fet
   const lists = await Promise.all(sections.map(id => fetchSectionPageItems(id, region, language, device, fetchImpl)));
   const seen = new Set();
   const items = [];
+  let officialRank = 0;
   for (const item of lists.flat()) {
     if (seen.has(item.itemId)) continue;
     seen.add(item.itemId);
-    items.push(item);
+    items.push({ ...item, officialRank: officialRank++ });
   }
   if (!items.length) throw new DeliveryError('apps_unavailable', 502);
   sortAppList(items, 'updated', region);
@@ -649,7 +656,7 @@ export default {
         }
         try {
           const spec = makePublicItemRequest(options, { itemId, packageName });
-          const upstream = await fetch(spec.url, { ...spec, signal: AbortSignal.timeout(8000) });
+          const upstream = await fetch(spec.url, { ...spec, signal: AbortSignal.timeout(3000) });
           if (!upstream.ok) return;
           const item = parsePublicItem(parseOfficialJson(await upstream.text()), { itemId, packageName }, options);
           const iconUrl = item.iconUrl ?? null;
@@ -687,7 +694,7 @@ export default {
       const region = regionFrom(url.searchParams.get('region'));
       const language = languageFrom(url.searchParams.get('lang'));
       const sort = url.searchParams.get('sort') ?? 'updated';
-      if (!['updated', 'name', 'rating'].includes(sort)) {
+      if (!['updated', 'name', 'rating', 'price', 'comprehensive'].includes(sort)) {
         return Response.json({ error: 'invalid_sort' }, { status: 400 });
       }
       let device;

@@ -6,9 +6,13 @@ const copy = {
     empty: 'No apps found. Try another name.',
     filteredEmpty: 'No apps match these filters.',
     failed: 'Search is unavailable. Please try again later.',
-    results: '{count} results',
     open: 'Open',
+    app: 'App / publisher',
     version: 'Version',
+    category: 'Category',
+    rating: 'Rating',
+    price: 'Price',
+    updated: 'Updated',
     free: 'Free',
   },
   'zh-CN': {
@@ -16,9 +20,13 @@ const copy = {
     empty: '没有找到应用，试试其他名称。',
     filteredEmpty: '没有符合筛选条件的应用。',
     failed: '暂时无法搜索，请稍后重试。',
-    results: '找到 {count} 款应用',
     open: '打开',
+    app: '应用 / 发行商',
     version: '版本',
+    category: '分类',
+    rating: '评分',
+    price: '价格',
+    updated: '更新',
     free: '免费',
   },
 };
@@ -27,6 +35,7 @@ const locale = document.documentElement.lang === 'zh-CN' ? 'zh-CN' : 'en';
 const t = key => copy[locale][key] ?? copy.en[key] ?? key;
 const params = new URLSearchParams(location.search);
 const base = locale === 'en' ? '/en' : '';
+const ICON_PLACEHOLDER = '/icon-placeholder.svg';
 const DEVICE_CODES = ['B3110', 'A9210', 'A8A10', 'A8110', 'A7H10'];
 const DEFAULT_DEVICE = 'A9210';
 let region = params.get('region') === 'cn' ? 'cn'
@@ -70,6 +79,12 @@ function priceLabel(value) {
   // The search payload carries an amount but not a currency; the region
   // determines whether it is CNY or USD.
   return region === 'cn' ? `¥${price}` : `$${price}`;
+}
+
+function versionLabel(item) {
+  if (item.appVersion) return item.appVersion;
+  const code = Number(item.versionCode);
+  return Number.isSafeInteger(code) && code > 0 && code < 1000000 ? `v${code}` : '—';
 }
 
 function genreList(value) {
@@ -183,59 +198,84 @@ function sortedResults(items) {
   });
 }
 
-function resultCard(item) {
-  const link = document.createElement('a');
-  link.className = 'search-card';
-  link.href = detailHref(item);
-
-  const artwork = document.createElement('div');
-  artwork.className = 'search-card-art';
-  const icon = safeImage(item.iconUrl);
-  if (icon) {
-    const image = document.createElement('img');
-    image.src = window.PicoStoreIcons?.url(item) || icon;
-    image.alt = '';
-    image.dataset.picoIcon = item.itemId;
-    image.dataset.picoReady = 'true';
-    image.addEventListener('error', () => {
-      artwork.replaceChildren();
-      artwork.textContent = 'P/';
-      artwork.classList.add('store-art-fallback');
-    }, { once: true });
-    artwork.append(image);
-  } else {
-    artwork.textContent = 'P/';
+function createHeader() {
+  const head = document.createElement('div');
+  head.className = 'store-row store-row-head';
+  for (const label of [t('app'), t('version'), t('category'), t('rating'), t('price'), t('updated')]) {
+    head.append(el('span', '', label));
   }
+  head.append(el('span', '', ''));
+  return head;
+}
 
-  const body = document.createElement('div');
-  body.className = 'search-card-copy';
-  const name = document.createElement('strong');
-  name.textContent = item.name || item.packageName;
-  const meta = document.createElement('span');
-  const version = item.appVersion ? `${t('version')} ${item.appVersion}` : '';
-  const categories = genreList(item.genres).join(' · ');
-  const price = priceLabel(item.price);
-  meta.textContent = [version, categories, price].filter(Boolean).join(' · ');
-  body.append(name, meta);
+function el(tag, className, text = '') {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text) element.textContent = text;
+  return element;
+}
 
-  const arrow = document.createElement('span');
-  arrow.className = 'search-card-arrow';
-  arrow.textContent = '↗';
-  arrow.setAttribute('aria-hidden', 'true');
-  link.append(artwork, body, arrow);
-  return link;
+function createRow(item, index) {
+  const row = document.createElement('a');
+  row.className = `store-row ${index % 2 ? 'store-row-alt' : 'store-row-base'}`;
+  row.dataset.index = String(index);
+  row.href = detailHref(item);
+
+  const main = el('span', 'store-main');
+  const art = el('span', 'store-art');
+  const image = document.createElement('img');
+  image.src = window.PicoStoreIcons?.url(item, region) || ICON_PLACEHOLDER;
+  image.alt = '';
+  image.dataset.picoIcon = item.itemId;
+  image.dataset.picoPackage = item.packageName;
+  image.dataset.picoRegion = region;
+  const ownIcon = window.PicoStoreIcons?.iconLike(item.iconUrl) ? item.iconUrl : '';
+  if (ownIcon) image.dataset.picoIconUrl = ownIcon;
+  image.dataset.picoReady = image.getAttribute('src') === ICON_PLACEHOLDER ? 'false' : 'true';
+  image.loading = index < 20 ? 'eager' : 'lazy';
+  image.decoding = 'async';
+  image.addEventListener('error', () => {
+    image.src = ICON_PLACEHOLDER;
+    image.dataset.picoReady = 'false';
+  }, { once: true });
+  art.append(image);
+  window.PicoStoreIcons?.fallback?.(image, item.coverUrl);
+
+  const naming = el('span', 'store-naming');
+  const name = el('strong', '', item.name || item.packageName || '—');
+  name.title = item.name || '';
+  const publisher = el('small', '', item.publisher || '—');
+  if (item.publisher) publisher.title = item.publisher;
+  naming.append(name, publisher);
+  main.append(art, naming);
+
+  const versionText = versionLabel(item);
+  const version = el('span', 'store-version', versionText);
+  if (versionText !== '—') version.title = versionText;
+  row.append(
+    main,
+    version,
+    el('span', 'store-category', genreList(item.genres).join(' · ') || '—'),
+    el('span', 'store-rating', typeof item.score === 'number' && Number.isFinite(item.score) ? `★ ${item.score.toFixed(1)}` : '—'),
+    el('span', 'store-price', priceLabel(item.price) || '—'),
+    el('span', 'store-updated', item.updatedAt ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(item.updatedAt * 1000)) : '—'),
+    el('span', 'store-arrow', '↗'),
+  );
+  return row;
 }
 
 async function renderResults(items, filtered = false) {
   const container = $('search-results');
   container.replaceChildren();
+  if ($('search-count')) $('search-count').textContent = String(items.length);
   if (!items.length) {
     $('search-status').textContent = filtered && searchItems.length ? t('filteredEmpty') : t('empty');
     return;
   }
-  $('search-status').textContent = t('results').replace('{count}', String(items.length));
-  await window.PicoStoreIcons?.resolve(items);
-  for (const item of items) container.append(resultCard(item));
+  $('search-status').textContent = '';
+  container.append(createHeader());
+  items.forEach((item, index) => container.append(createRow(item, index)));
+  window.PicoStoreIcons?.upgrade(items, { region, device, batchSize: 20 });
 }
 
 function applyFilters() {
@@ -264,6 +304,7 @@ async function search() {
   } catch {
     searchItems = [];
     $('search-results').replaceChildren();
+    if ($('search-count')) $('search-count').textContent = '0';
     $('search-status').textContent = t('failed');
     renderFilters();
   }

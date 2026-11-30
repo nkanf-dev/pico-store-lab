@@ -6,7 +6,7 @@
 
 ### 新增
 
-- 网站与 TypeScript SDK 支持中国大陆商店。网页下载面板新增**国际区 / 中国（大陆）**切换；搜索与应用详情匿名可用，并按区域访问 `appstore-cn.picoxr.com`；国区登录使用 `matrix-cn.picovr.com` 的手机短信验证码；会话按区域隔离，国际区（邮箱）与国区（手机号）登录可以同时存在，每次下载各自使用对应区域的授权。SDK 新增 `StoreRegion`、`storeOptionsForRegion`、`makeMobileAccountRequest`，以及客户端的 `sendMobileCode` / `loginMobile`，国区客户端身份固定为 B3110 设备档案。
+- 网站与 TypeScript SDK 支持中国商店。网页下载面板新增**全球 / 中国**切换；搜索与应用详情匿名可用，并按区域访问 `appstore-cn.picoxr.com`；中国登录使用 `matrix-cn.picovr.com` 的手机短信验证码；会话按区域隔离，全球（邮箱）与中国（手机号）登录可以同时存在，每次下载各自使用对应区域的授权。SDK 新增 `StoreRegion`、`storeOptionsForRegion`、`makeMobileAccountRequest`，以及客户端的 `sendMobileCode` / `loginMobile`，中国客户端身份固定为 B3110 设备档案。
 
 - Python CLI 的 `login-window`（别名 `login-gui`）会在独立浏览器窗口中打开 PICO 官方登录页，通过 Chrome DevTools Protocol 捕获登录后的会话，向账号服务校验后自动关闭窗口，并保存该区域的登录状态。需要安装 Chromium 内核浏览器（优先 Edge 与 Chrome；Chromium、Brave、Vivaldi、Opera、Thorium、Arc 也可；不支持 Firefox 与 Safari），窗口使用隔离的临时浏览器配置。
 
@@ -35,7 +35,7 @@
 
 - 内嵌浏览器登录在各平台保留已发现的浏览器可执行文件路径，并用英文报告 SDK 错误。
 
-- Python CLI 的 `login-window --region cn` 会打开国区网页 SSO 的官方入口（`sso.picoxr.com/passport/`），并固定官方网页客户端参数（`aid=264297`、`account_sdk_source=sso`、`sdk_version=2.2.2`、`language=zh`），不再依赖页面未公开的默认值；国际区链接保持不变。由于直接命令行短信流程缺少官方设备注册与风控 SDK，可能被 PICO 设备风控拒绝（例如错误 7），文档改为推荐使用 `login-window`。
+- Python CLI 的 `login-window --region cn` 会打开中国网页 SSO 的官方入口（`sso.picoxr.com/passport/`），并固定官方网页客户端参数（`aid=264297`、`account_sdk_source=sso`、`sdk_version=2.2.2`、`language=zh`），不再依赖页面未公开的默认值；全球链接保持不变。由于直接命令行短信流程缺少官方设备注册与风控 SDK，可能被 PICO 设备风控拒绝（例如错误 7），文档改为推荐使用 `login-window`。
 
 ## [0.2.0] - 2026-09-23
 
@@ -43,7 +43,7 @@
 
 - Android Lab 会在每个版本首次展示最新 Lab 发布公告，并可从账号菜单再次查看。
 - Android Lab 支持独立更新的 Matrix 兼容性配置。
-- Android Lab 为受支持的应用提供国际区 PICO 登录适配，包括 Virtual Desktop 配置，以及适用于其他 Matrix 应用的通用配置。
+- Android Lab 为受支持的应用提供全球 PICO 登录适配，包括 Virtual Desktop 配置，以及适用于其他 Matrix 应用的通用配置。
 - Virtual Desktop 拥有独立目录页并出现在推荐应用中；网站新增登录指南与技术原理说明。
 
 ### 变更
@@ -56,7 +56,7 @@
 ### 新增
 
 - 为 VRChat 与 YouTube VR 提供双语、可被爬虫抓取的公开页面，包含应用详情、安装步骤、常见问题、canonical 链接、多语言 alternate 链接、JSON-LD、sitemap 与 robots 规则。
-- 新增专门指南，介绍如何在国区头显上使用自己的 PICO 国际区账号安装国际区应用，而无需切换头显区域。
+- 新增专门指南，介绍如何在中国区头显上使用自己的 PICO 全球账号安装全球应用，而无需切换头显区域。
 - 新增静态下载页、关于页、应用媒体元数据、社交预览素材、站点验证文件，以及注重隐私的聚合发现计数。
 
 ### 变更
@@ -69,7 +69,7 @@
 ### 新增
 
 - 原生 GPUI 桌面应用支持 Windows、macOS 与 Linux，包含应用搜索、邮箱登录与 APK 下载保存对话框。
-- 浏览器下载与 PICO 国际区账号注册链接。
+- 浏览器下载与 PICO 全球账号注册链接。
 - x64 与 ARM64 桌面安装包，以及 Python CLI 与 SDK 发行包。
 - 入门指南中的网站图标与中英文截图。
 - 桌面端与 Android 端的更新检查。

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#171915">
   <title>PICO Store Lab — Browse and download PICO apps</title>
-  <meta name="description" content="Browse PICO apps, check versions, and download with your PICO international account. Use the website or install apps directly on your headset.">
+  <meta name="description" content="Browse PICO apps, check versions, and download with your PICO global account. Use the website or install apps directly on your headset.">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -27,7 +27,7 @@
         <div class="hero-copy">
           <p class="eyebrow"><span class="indicator"></span> PICO GLOBAL / ANDROID XR</p>
           <h1 id="hero-title"><span data-i18n="heroLine">Find PICO apps.</span><br><em data-i18n="heroAccent">Download and install.</em></h1>
-          <p class="intro" data-i18n="intro">Search for apps, check their versions, and download with your PICO international account. Use the website to save an APK, or install apps directly on your headset with our Android app.</p>
+          <p class="intro" data-i18n="intro">Search for apps, check their versions, and download with your PICO global account. Use the website to save an APK, or install apps directly on your headset with our Android app.</p>
           <div class="hero-actions">
             <a id="guide-link" class="action primary" href="__STORE_PLAYER_GUIDE_URL__" target="_blank" rel="noopener noreferrer"><span data-i18n="playerGuide">How to download</span> <span aria-hidden="true">↗</span></a>
             <a class="action secondary" href="#catalog" data-i18n="exploreCatalog">Browse apps ↓</a>
@@ -79,7 +79,7 @@
       <section class="section-head" aria-label="Favorites"><span data-i18n="favoritesLabel">FAVORITES</span><span data-i18n="favoritesHint">SAVED ON THIS DEVICE</span></section>
       <div id="favorite-items" class="catalog-items"></div>
       <section id="app-details" class="app-detail" aria-labelledby="release-heading" tabindex="-1">
-        <div class="detail-heading-row"><p class="eyebrow"><span class="indicator"></span><span>PICO STORE LAB / </span><span data-i18n="currentLabel">应用详情</span></p><span id="status-pill" class="status" role="status"></span></div>
+        <div class="detail-heading-row"><span id="status-pill" class="status" role="status"></span></div>
         <div class="app-overview">
           <div id="app-cover-frame" class="app-cover-frame" hidden><img id="app-cover" alt=""></div>
           <div class="app-overview-copy">
@@ -102,51 +102,49 @@
       <section id="downloader" class="downloader" aria-labelledby="downloader-heading">
         <div class="downloader-copy">
           <p class="eyebrow"><span class="indicator"></span> <span data-i18n="downloadLabel">03 / WEB DOWNLOAD</span></p>
-          <p id="download-region-tag" class="region-tag"></p>
           <p id="download-selected-name" class="download-selected-name"></p>
           <h2 id="downloader-heading"><span data-i18n="downloadOne">Sign in to PICO.</span><br><em data-i18n="downloadTwo">Download this app.</em></h2>
-          <p id="download-intro-text" class="intro" data-i18n="downloadIntro">Use your PICO international account to download the selected app. For paid apps, purchase them in PICO Store first.</p>
+          <h2 id="downloader-heading-auth" hidden><span data-i18n="downloadOneAuth">Download this app.</span></h2>
+          <p id="download-intro-text" class="intro" data-i18n="downloadIntro">Use your PICO global account to download the selected app. For paid apps, purchase them in PICO Store first.</p>
         </div>
         <div class="downloader-panel">
-          <div id="global-login">
-            <p id="account-register" class="account-register">
-              <span data-i18n="registerIntro">Need a PICO international account?</span>
-              <a href="__PICO_REGISTRATION_URL__" target="_blank" rel="noopener noreferrer" data-i18n="registerLink">Register on PICO’s website ↗</a>
-              <span class="register-hint" data-i18n="registerHint">Choose “Sign Up”, then return here to sign in.</span>
-            </p>
-            <form id="account-form" class="account-form" autocomplete="off">
-              <label for="account-email" data-i18n="emailLabel">PICO international account email</label>
-              <div class="field-row">
-                <input id="account-email" type="email" required maxlength="254" placeholder="you@example.com" aria-describedby="account-register account-status">
-                <button id="send-code" type="button" data-i18n="sendCode">Send code</button>
-              </div>
-              <div class="field-row">
-                <input id="account-code" required inputmode="text" pattern="[A-Za-z0-9]{4,8}" maxlength="8" placeholder="Email verification code" data-i18n-placeholder="codePlaceholder" aria-describedby="account-status">
-                <button id="sign-in" type="submit" data-i18n="signIn">Sign in</button>
-              </div>
-              <p id="account-status" role="status" aria-live="polite" class="muted">Not signed in</p>
-            </form>
-          </div>
-          <div id="cn-login" hidden>
-            <div class="login-region-head">
-              <p class="eyebrow"><span class="indicator"></span><span data-i18n="cnLoginEyebrow">PICO CHINA / ACCOUNT</span></p>
-              <span class="login-region-code">CN</span>
+          <div id="login-shell" class="login-shell">
+            <div id="global-login" class="login-body">
+              <form id="account-form" class="account-form" autocomplete="off">
+                <label for="account-email" data-i18n="emailLabel">PICO account email</label>
+                <div class="field-row">
+                  <input id="account-email" type="email" required maxlength="254" placeholder="you@example.com" aria-describedby="account-register account-status">
+                  <button id="send-code" type="button" data-i18n="sendCode">Send code</button>
+                </div>
+                <div class="field-row">
+                  <input id="account-code" required inputmode="text" pattern="[A-Za-z0-9]{4,8}" maxlength="8" placeholder="Email verification code" data-i18n-placeholder="codePlaceholder" aria-describedby="account-status">
+                  <button id="sign-in" type="submit" data-i18n="signIn">Sign in</button>
+                </div>
+                <p id="account-status" role="status" aria-live="polite" class="account-status muted">Not signed in</p>
+              </form>
+              <p id="account-register" class="login-register">
+                <span data-i18n="registerIntro">Need a PICO global account?</span>
+                <a href="__PICO_REGISTRATION_URL__" target="_blank" rel="noopener noreferrer" data-i18n="registerLink">Register on PICO’s website ↗</a>
+                <span class="register-hint" data-i18n="registerHint">Choose “Sign Up”, then return here to sign in.</span>
+              </p>
             </div>
-            <form id="cn-account-form" class="account-form" autocomplete="off">
-              <label for="cn-mobile" data-i18n="mobileLabel">Mobile number</label>
-              <div class="field-row phone-row">
-                <input id="cn-country" class="country-code" inputmode="numeric" pattern="[1-9][0-9]{0,2}" maxlength="3" value="86" aria-label="Country code">
-                <input id="cn-mobile" required inputmode="numeric" pattern="[0-9]{5,14}" maxlength="14" placeholder="13800138000" data-i18n-placeholder="mobilePlaceholder" aria-describedby="cn-account-status">
-                <button id="cn-send-code" type="button" data-i18n="sendCode">Send code</button>
-              </div>
-              <div class="field-row">
-                <input id="cn-code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="SMS code" data-i18n-placeholder="smsCodePlaceholder" aria-describedby="cn-account-status">
-                <button id="cn-sign-in" type="submit" data-i18n="signIn">Sign in</button>
-              </div>
-              <p id="cn-account-status" class="account-status" role="status" aria-live="polite"></p>
-            </form>
-            <p class="login-register"><span data-i18n="cnRegisterIntro">Need a China-region PICO account?</span> <a href="https://sso.picoxr.com/passport" target="_blank" rel="noopener noreferrer" data-i18n="cnRegisterLink">Register on PICO’s China site ↗</a></p>
-            <p class="login-note" data-i18n="cnLoginNote">This device stays signed in for 30 days and renews when you use it.</p>
+            <div id="cn-login" class="login-body" hidden>
+              <form id="cn-account-form" class="account-form" autocomplete="off">
+                <label for="cn-mobile" data-i18n="mobileLabel">China mobile number</label>
+                <div class="field-row phone-row">
+                  <input id="cn-country" class="country-code" inputmode="numeric" pattern="[1-9][0-9]{0,2}" maxlength="3" value="86" aria-label="Country code">
+                  <input id="cn-mobile" required inputmode="numeric" pattern="[0-9]{5,14}" maxlength="14" placeholder="13800138000" data-i18n-placeholder="mobilePlaceholder" aria-describedby="cn-account-status">
+                  <button id="cn-send-code" type="button" data-i18n="sendCode">Send code</button>
+                </div>
+                <div class="field-row">
+                  <input id="cn-code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="SMS code" data-i18n-placeholder="smsCodePlaceholder" aria-describedby="cn-account-status">
+                  <button id="cn-sign-in" type="submit" data-i18n="signIn">Sign in</button>
+                </div>
+                <p id="cn-account-status" class="account-status" role="status" aria-live="polite"></p>
+              </form>
+              <p class="login-register"><span data-i18n="cnRegisterIntro">Need a PICO China account?</span> <a href="https://sso.picoxr.com/passport" target="_blank" rel="noopener noreferrer" data-i18n="cnRegisterLink">Register on PICO’s China site ↗</a></p>
+            </div>
+            <p class="login-note" data-i18n="loginNote">This device stays signed in for 30 days and renews when you use it.</p>
           </div>
           <div id="download-card" class="download-card" hidden>
             <p class="label" data-i18n="apkLabel">APK</p>
@@ -170,6 +168,9 @@
               <div class="download-actions"><button id="copy-report" type="button" data-i18n="copyReport">Copy report</button><button id="save-report" type="button" data-i18n="saveReport">Save report</button></div>
               <pre id="diagnostic-report"></pre>
             </details>
+          </div>
+          <div id="account-strip" class="account-strip" hidden>
+            <p><span data-i18n="signedInAs">Account:</span> <strong id="account-strip-label"></strong></p>
             <button id="sign-out" type="button" data-i18n="signOut">Sign out</button>
           </div>
         </div>
@@ -179,7 +180,7 @@
         <div><p class="eyebrow" data-i18n="workflowLabel">04 / GETTING STARTED</p><h2 id="workflow-heading"><span data-i18n="workflowOne">Download an app.</span><br><span data-i18n="workflowTwo">Install it on your headset.</span></h2></div>
         <div class="workflow-steps">
           <div><span>01</span><p data-i18n="stepOne">Search by name or choose an app from the recommendations above.</p></div>
-          <div><span>02</span><p data-i18n="stepTwo">Sign in with your PICO international account email and the verification code sent to your inbox.</p></div>
+          <div><span>02</span><p data-i18n="stepTwo">Sign in with your PICO global account email and the verification code sent to your inbox.</p></div>
           <div><span>03</span><p data-i18n="stepThree">Choose Download APK. For a free app you haven’t added to your account yet, choose Get free app first. Buy paid apps in PICO Store before downloading.</p></div>
           <div><span>04</span><p data-i18n="stepFour">Install the downloaded APK on your headset. You can also use our headset app to download and install without a computer.</p></div>
           <nav class="workflow-actions" aria-label="Player resources"><a href="__STORE_RELEASES_URL__" target="_blank" rel="noopener noreferrer" data-i18n="getClient">Download headset app ↗</a><a id="workflow-guide-link" href="__STORE_PLAYER_GUIDE_URL__" target="_blank" rel="noopener noreferrer" data-i18n="fullGuide">Read the guide ↗</a></nav>

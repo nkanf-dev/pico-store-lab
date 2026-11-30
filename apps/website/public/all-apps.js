@@ -47,6 +47,8 @@ const DEVICE_CODES = ['B3110', 'A9210', 'A8A10', 'A8110', 'A7H10'];
 const DEFAULT_DEVICE = 'A9210';
 const PAGE_SIZES = ['20', '50', '100', 'all'];
 const DEFAULT_PAGE_SIZE = '20';
+const ICON_PLACEHOLDER = '/icon-placeholder.svg';
+const ICON_BATCH = 20;
 
 const storedRegion = localStorage.getItem('pico-store-region');
 let region = params.get('region') === 'cn' ? 'cn'
@@ -79,14 +81,20 @@ let categoryFilter = 'all';
 let priceFilter = 'all';
 let textFilter = (params.get('q') || '').trim();
 const storedPageSize = localStorage.getItem('pico-store-page-size');
-let pageSize = PAGE_SIZES.includes(storedPageSize) ? storedPageSize : DEFAULT_PAGE_SIZE;
+const paramPageSize = params.get('pageSize');
+let pageSize = PAGE_SIZES.includes(paramPageSize) ? paramPageSize
+  : PAGE_SIZES.includes(storedPageSize) ? storedPageSize : DEFAULT_PAGE_SIZE;
 let pageIndex = 1;
 let pageTotal = 1;
 let totalCount = 0;
 let preloadedPage = 0;
+let preloadedItems = [];
 let allShown = 0;
 let allPage = 1;
 let allItems = [];
+let pageItems = [];
+let iconCursor = 0;
+let iconFrame = 0;
 let preloadHost = null;
 let pageCache = new Map();
 let pageLoading = false;
@@ -108,10 +116,10 @@ function syncSortSelect() {
   const select = $('all-apps-sort');
   if (!select) return;
   let mode = 'comprehensive';
-  if (sortKey === 'updated' && sortDirection === 'desc') mode = 'updated';
-  else if (sortKey === 'rating' && sortDirection === 'desc') mode = 'rating';
-  else if (sortKey === 'price' && sortDirection === 'asc') mode = 'price';
-  else if (sortKey === 'name' && sortDirection === 'asc') mode = 'name';
+  if (sortKey === 'updated') mode = 'updated';
+  else if (sortKey === 'rating') mode = 'rating';
+  else if (sortKey === 'price') mode = 'price';
+  else if (sortKey === 'name') mode = 'name';
   select.value = mode;
 }
 
@@ -125,9 +133,11 @@ function setSortMode(mode) {
   } else if (mode === 'name') {
     sortKey = 'name';
     sortDirection = 'asc';
-  } else {
-    // “综合排序” and “最近更新” both use the catalog's default update order.
+  } else if (mode === 'updated') {
     sortKey = 'updated';
+    sortDirection = 'desc';
+  } else {
+    sortKey = 'comprehensive';
     sortDirection = 'desc';
   }
   render();
@@ -148,9 +158,9 @@ function versionLabel(item) {
   return Number.isSafeInteger(code) && code > 0 && code < 1000000 ? `v${code}` : '—';
 }
 
-let sortKey = 'updated';
+let sortKey = 'comprehensive';
 let sortDirection = 'desc';
-const DEFAULT_DIRECTION = { name: 'asc', category: 'asc', version: 'desc', rating: 'desc', price: 'asc', updated: 'desc' };
+const DEFAULT_DIRECTION = { name: 'asc', category: 'asc', version: 'desc', rating: 'desc', price: 'asc', updated: 'desc', comprehensive: 'desc' };
 
 function sortMark(key) {
   if (sortKey !== key) return '↕';
@@ -193,6 +203,7 @@ function syncLocation() {
   const url = new URL(location.href);
   url.searchParams.set('region', region);
   url.searchParams.set('device', device);
+  url.searchParams.set('pageSize', pageSize);
   if (textFilter) url.searchParams.set('q', textFilter);
   else url.searchParams.delete('q');
   history.replaceState(null, '', url);
@@ -264,26 +275,28 @@ function createRow(item, index, eager = false) {
   const row = document.createElement('a');
   row.className = 'store-row';
   row.classList.add(index % 2 ? 'store-row-alt' : 'store-row-base');
+  row.dataset.index = String(index);
   row.href = detailHref(item);
 
   const main = el('span', 'store-main');
   const art = el('span', 'store-art');
-  const icon = safeImage(item.iconUrl);
-  if (icon) {
-    const image = document.createElement('img');
-    image.src = window.PicoStoreIcons?.url(item) || icon;
-    image.alt = '';
-    image.dataset.picoIcon = item.itemId;
-    image.dataset.picoReady = 'true';
-    image.loading = eager || index < 30 ? 'eager' : 'lazy';
-    image.decoding = 'async';
-    image.addEventListener('error', () => {
-      art.replaceChildren();
-      art.textContent = 'P/';
-      art.classList.add('store-art-fallback');
-    }, { once: true });
-    art.append(image);
-  } else art.textContent = 'P/';
+  const image = document.createElement('img');
+  const deferredIcon = index >= ICON_BATCH || !window.PicoStoreIcons?.url(item);
+  image.src = deferredIcon ? ICON_PLACEHOLDER : window.PicoStoreIcons.url(item);
+  image.alt = '';
+  image.dataset.picoIcon = item.itemId;
+  image.dataset.picoPackage = item.packageName;
+  const ownIcon = window.PicoStoreIcons?.iconLike(item.iconUrl) ? item.iconUrl : '';
+  if (ownIcon) image.dataset.picoIconUrl = ownIcon;
+  image.loading = eager || index < ICON_BATCH ? 'eager' : 'lazy';
+  image.dataset.picoReady = deferredIcon ? 'false' : 'true';
+  image.decoding = 'async';
+  image.addEventListener('error', () => {
+    image.src = ICON_PLACEHOLDER;
+    image.dataset.picoReady = 'false';
+  }, { once: true });
+  art.append(image);
+  window.PicoStoreIcons?.fallback?.(image, item.coverUrl);
   const naming = el('span', 'store-naming');
   const name = el('strong', '', item.name);
   name.title = item.name;
@@ -368,7 +381,52 @@ function renderEmpty() {
   updateFooter();
 }
 
+function iconItems() {
+  return pageSize === 'all' ? allItems : pageItems;
+}
+
+function visibleIconCount() {
+  const rows = $('all-apps-results')?.querySelectorAll('.store-row[data-index]') ?? [];
+  const limit = window.innerHeight + 600;
+  let end = 0;
+  for (const row of rows) {
+    if (row.getBoundingClientRect().top > limit) break;
+    end = Number(row.dataset.index) + 1;
+  }
+  return end;
+}
+
+// Text rows render immediately; icons are requested in 20-item batches so the
+// first screen never waits for 50-100 upstream detail lookups.
+function ensureIcons() {
+  const items = iconItems();
+  if (!items.length) return;
+  const visible = Math.max(ICON_BATCH, visibleIconCount());
+  const target = Math.min(items.length, Math.ceil(visible / ICON_BATCH) * ICON_BATCH + ICON_BATCH);
+  while (iconCursor < target) {
+    window.PicoStoreIcons?.upgrade(items.slice(iconCursor, iconCursor + ICON_BATCH));
+    iconCursor += ICON_BATCH;
+  }
+}
+
+function scheduleIcons() {
+  if (iconFrame) return;
+  iconFrame = requestAnimationFrame(() => {
+    iconFrame = 0;
+    ensureIcons();
+  });
+}
+
+function startIconBatch(items) {
+  pageItems = items ?? [];
+  iconCursor = 0;
+  window.PicoStoreIcons?.upgrade(pageItems.slice(0, ICON_BATCH));
+  iconCursor = Math.min(ICON_BATCH, pageItems.length);
+  scheduleIcons();
+}
+
 async function showPage(payload, token = null) {
+  if (token !== null && token !== requestToken) return;
   totalCount = Number(payload.total) || 0;
   pageIndex = Number(payload.page) || 1;
   pageTotal = Math.max(1, Number(payload.pageTotal) || 1);
@@ -379,20 +437,22 @@ async function showPage(payload, token = null) {
   if (!payload.items?.length) {
     if (preloadHost) preloadHost.replaceChildren();
     preloadedPage = 0;
+    preloadedItems = [];
     renderEmpty();
     return;
   }
-  await window.PicoStoreIcons?.resolve(payload.items);
-  if (token !== null && token !== requestToken) return;
   const start = pageStart(pageIndex);
   const rows = payload.items.map((item, offset) => createRow(item, start + offset));
   container.replaceChildren(createHeader(), ...rows);
   if (preloadHost) preloadHost.replaceChildren();
   preloadedPage = 0;
+  preloadedItems = [];
+  startIconBatch(payload.items);
   updateFooter();
 }
 
 async function showAllFirst(payload, token = null) {
+  if (token !== null && token !== requestToken) return;
   totalCount = Number(payload.total) || 0;
   allPage = Number(payload.page) || 1;
   allItems = payload.items ?? [];
@@ -406,12 +466,16 @@ async function showAllFirst(payload, token = null) {
     renderEmpty();
     return;
   }
-  await window.PicoStoreIcons?.resolve(allItems);
-  if (token !== null && token !== requestToken) return;
   const rows = allItems.map((item, index) => createRow(item, index));
   container.replaceChildren(createHeader(), ...rows);
   if (preloadHost) preloadHost.replaceChildren();
   preloadedPage = 0;
+  preloadedItems = [];
+  pageItems = [];
+  iconCursor = 0;
+  window.PicoStoreIcons?.upgrade(allItems.slice(0, ICON_BATCH));
+  iconCursor = Math.min(ICON_BATCH, allItems.length);
+  scheduleIcons();
   updateFooter();
 }
 
@@ -426,11 +490,10 @@ async function preloadNextPage() {
       pageCache.set(Number(payload.page) || next, payload);
     }
     if (Number(payload.page) !== next || pageIndex + 1 !== next) return;
-    await window.PicoStoreIcons?.resolve(payload.items);
-    if (pageIndex + 1 !== next) return;
     const host = ensurePreloadHost();
     const start = pageStart(next);
     host.replaceChildren(...payload.items.map((item, offset) => createRow(item, start + offset, true)));
+    preloadedItems = payload.items;
     preloadedPage = next;
   } catch { /* Prefetch is best-effort. */ } finally {
     if (prefetchingPage === next) prefetchingPage = 0;
@@ -446,8 +509,6 @@ async function loadAllMore() {
     if (token !== requestToken) return false;
     allPage = Number(payload.page) || allPage + 1;
     totalCount = Number(payload.total) || totalCount;
-    await window.PicoStoreIcons?.resolve(payload.items);
-    if (token !== requestToken) return false;
     const container = $('all-apps-results');
     for (const item of payload.items ?? []) {
       container.append(createRow(item, allItems.length));
@@ -456,6 +517,7 @@ async function loadAllMore() {
     allShown = allItems.length;
     $('all-apps-count').textContent = String(totalCount);
     updateFooter();
+    scheduleIcons();
     return true;
   } catch {
     return false;
@@ -467,7 +529,7 @@ async function loadAllMore() {
 async function checkAutoLoad() {
   const footer = $('all-apps-footer');
   if (!footer || footer.hidden) return;
-  if (footer.getBoundingClientRect().top - window.innerHeight > 400) return;
+  if (footer.getBoundingClientRect().top - window.innerHeight > 600) return;
   if (pageSize === 'all') {
     if (await loadAllMore()) await checkAutoLoad();
   } else {
@@ -500,6 +562,9 @@ async function load() {
   if ($('all-apps-footer')) $('all-apps-footer').hidden = true;
   pageCache = new Map();
   preloadedPage = 0;
+  preloadedItems = [];
+  pageItems = [];
+  iconCursor = 0;
   prefetchingPage = 0;
   if (preloadHost) preloadHost.replaceChildren();
   try {
@@ -531,7 +596,7 @@ function changeContext(nextRegion, nextDevice) {
   categoryFilter = 'all';
   priceFilter = 'all';
   textFilter = '';
-  sortKey = 'updated';
+  sortKey = 'comprehensive';
   sortDirection = 'desc';
   if ($('all-apps-search-word')) $('all-apps-search-word').value = '';
   renderFilterOptions();
@@ -587,6 +652,7 @@ $('all-apps-sort')?.addEventListener('change', event => {
 $('all-apps-page-size')?.addEventListener('change', event => {
   pageSize = PAGE_SIZES.includes(event.target.value) ? event.target.value : DEFAULT_PAGE_SIZE;
   localStorage.setItem('pico-store-page-size', pageSize);
+  syncLocation();
   render();
 });
 
@@ -596,10 +662,13 @@ async function goToPage(next) {
     const container = $('all-apps-results');
     const header = container.firstElementChild;
     const rows = [...preloadHost.children];
+    const items = preloadedItems;
     preloadHost.replaceChildren();
     preloadedPage = 0;
+    preloadedItems = [];
     container.replaceChildren(header, ...rows);
     pageIndex = next;
+    startIconBatch(items);
     updateFooter();
     preloadNextPage();
   } else {
@@ -634,8 +703,18 @@ async function goToPage(next) {
 $('all-apps-prev-page')?.addEventListener('click', () => goToPage(pageIndex - 1));
 $('all-apps-next-page')?.addEventListener('click', () => goToPage(pageIndex + 1));
 
+const backToTop = $('back-to-top');
+function updateBackToTop() {
+  if (backToTop) backToTop.hidden = scrollY < 600;
+}
+backToTop?.addEventListener('click', () => scrollTo({ top: 0, behavior: 'smooth' }));
+addEventListener('scroll', updateBackToTop, { passive: true });
+updateBackToTop();
+
 addEventListener('scroll', scheduleAutoLoad, { passive: true });
+addEventListener('scroll', scheduleIcons, { passive: true });
 addEventListener('resize', scheduleAutoLoad);
+addEventListener('resize', scheduleIcons);
 
 renderRegion();
 renderDevice();

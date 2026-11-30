@@ -53,7 +53,7 @@ const translations = {
     "communityLabel": "PICO STORE LAB / OPEN SOURCE",
     "heroLine": "Find PICO apps.",
     "heroAccent": "Download and install.",
-    "intro": "Search for apps, check their versions, and download with your PICO international account. Use the website to save an APK, or install apps directly on your headset with our Android app.",
+    "intro": "Search for apps, check their versions, and download with your PICO global account. Use the website to save an APK, or install apps directly on your headset with our Android app.",
     "artCaption": "BROWSE / DOWNLOAD / INSTALL",
     "official": "View in PICO Store ↗",
     "exploreCatalog": "Browse apps ↓",
@@ -68,23 +68,24 @@ const translations = {
     "workflowOne": "Download an app.",
     "workflowTwo": "Install it on your headset.",
     "stepOne": "Search by name or choose an app from the recommendations above.",
-    "stepTwo": "Sign in with your PICO international account email and the verification code sent to your inbox.",
+    "stepTwo": "Sign in with the email for your PICO global account and the verification code sent to your inbox.",
     "stepThree": "Choose Download APK. For a free app you haven’t added to your account yet, choose Get free app first. Buy paid apps in PICO Store before downloading.",
     "stepFour": "Install the downloaded APK on your headset. You can also use our headset app to download and install without a computer.",
     "disclaimer": "An independent community project, not affiliated with PICO.",
     "downloadLabel": "WEB DOWNLOAD",
     "downloadOne": "Sign in to PICO.",
+    "downloadOneAuth": "Download this app.",
     "downloadTwo": "Download this app.",
-    "downloadIntro": "Use your PICO international account to download the selected app. For paid apps, purchase them in PICO Store first.",
-    "registerIntro": "Need a PICO international account?",
+    "downloadIntro": "Use your PICO global account to download the selected app. For paid apps, purchase them in PICO Store first.",
+    "registerIntro": "Need a PICO global account?",
     "registerLink": "Register on PICO’s website ↗",
     "registerHint": "Choose “Sign Up”, then return here to sign in.",
-    "emailLabel": "PICO international account email",
+    "emailLabel": "PICO account email",
     "codePlaceholder": "Email verification code",
     "sendCode": "Send code",
     "signIn": "Sign in",
     "signedOut": "Not signed in",
-    "signedInAs": "Signed in as ",
+    "signedInAs": "Account: ",
     "signingOut": "Signing out…",
     "signOut": "Sign out",
     "sendingCode": "Sending the verification code…",
@@ -112,7 +113,7 @@ const translations = {
     "preparingReport": "Checking the download connection…",
     "selectApp": "Choose an app above to see its download options.",
     "apkUnavailable": "This app is unavailable to download here.",
-    "errNotAuthenticated": "Sign in with your PICO international account first.",
+    "errNotAuthenticated": "Sign in with your PICO global account first.",
     "errRateLimited": "Too many attempts. Wait a few minutes and try again.",
     "errInvalidEmail": "Enter a valid email address.",
     "errInvalidCode": "Enter the verification code from your email.",
@@ -154,12 +155,17 @@ const translations = {
     "screenshot": "App screenshot",
     "fileDetails": "File details",
     "regionLabel": "Store region",
-    "regionGlobal": "International",
-    "regionCn": "China (mainland)",
+    "regionGlobal": "Global",
+    "regionCn": "China",
     "regionGlobalShort": "Global",
     "regionCnShort": "China",
-    "cnDownloadIntro": "Use a China-region PICO account (mobile number) to download the selected app from the China store. Buy paid apps in the China store first.",
-    "cnRegisterIntro": "Need a China-region PICO account?",
+    "viewGrid": "Grid",
+    "viewList": "List",
+    "viewCompact": "Compact",
+    "viewLabel": "View",
+    "loginNote": "This device stays signed in for 30 days and renews when you use it.",
+    "cnDownloadIntro": "Use a PICO China account (mobile number) to download the selected app from the China store. Buy paid apps in the China store first.",
+    "cnRegisterIntro": "Need a PICO China account?",
     "cnRegisterLink": "Register on PICO’s China website ↗",
     "cnRegisterHint": "New numbers must finish registration on the official website before signing in here.",
     "mobileLabel": "China mobile number",
@@ -226,7 +232,7 @@ const translations = {
     "communityLabel": "PICO STORE LAB / 开源项目",
     "heroLine": "浏览 PICO 应用，",
     "heroAccent": "下载你需要的。",
-    "intro": "搜索应用、查看版本，用 PICO 国际区账号下载。你可以在网页保存安装包，也可以用头显客户端直接下载并安装。",
+    "intro": "搜索应用、查看版本，用 PICO 全球账号下载。你可以在网页保存安装包，也可以用头显客户端直接下载并安装。",
     "artCaption": "浏览 / 下载 / 安装",
     "official": "前往 PICO 商店 ↗",
     "exploreCatalog": "浏览应用 ↓",
@@ -241,23 +247,24 @@ const translations = {
     "workflowOne": "下载应用，",
     "workflowTwo": "安装到头显。",
     "stepOne": "按名称搜索，或从上方的推荐列表中选择一款应用。",
-    "stepTwo": "填写 PICO 国际区账号邮箱，用收到的邮件验证码登录。",
+    "stepTwo": "填写 PICO 全球账号邮箱，用收到的邮件验证码登录。",
     "stepThree": "点击「下载 APK」。尚未领取的免费应用，先点击「领取免费应用」；付费应用请先在 PICO 商店购买。",
     "stepFour": "把下载好的 APK 安装到头显。也可以使用头显客户端，在头显上直接下载并安装，无需电脑。",
     "disclaimer": "独立社区项目，与 PICO 无隶属关系。",
     "downloadLabel": "网页下载",
     "downloadOne": "登录 PICO 账号，",
+    "downloadOneAuth": "下载所选应用。",
     "downloadTwo": "下载所选应用。",
-    "downloadIntro": "使用 PICO 国际区账号下载所选应用。付费应用请先在 PICO 商店购买。",
-    "registerIntro": "还没有 PICO 国际区账号？",
+    "downloadIntro": "使用 PICO 全球账号下载所选应用。付费应用请先在 PICO 商店购买。",
+    "registerIntro": "还没有 PICO 全球账号？",
     "registerLink": "前往 PICO 官网注册 ↗",
     "registerHint": "打开后选择「Sign Up」，完成注册后回到这里登录。",
-    "emailLabel": "PICO 国际区账号邮箱",
+    "emailLabel": "PICO 账号邮箱",
     "codePlaceholder": "邮箱验证码",
     "sendCode": "发送验证码",
     "signIn": "登录",
     "signedOut": "尚未登录",
-    "signedInAs": "已登录：",
+    "signedInAs": "账号：",
     "signingOut": "正在退出…",
     "signOut": "退出登录",
     "sendingCode": "正在发送验证码…",
@@ -285,7 +292,7 @@ const translations = {
     "preparingReport": "正在收集下载诊断…",
     "selectApp": "请先在上方选择一款应用。",
     "apkUnavailable": "暂时无法在这里下载这款应用。",
-    "errNotAuthenticated": "请先登录 PICO 国际区账号。",
+    "errNotAuthenticated": "请先登录 PICO 全球账号。",
     "errRateLimited": "尝试次数过多，请等待几分钟后重试。",
     "errInvalidEmail": "请输入有效的邮箱地址。",
     "errInvalidCode": "请输入邮件中的验证码。",
@@ -327,15 +334,20 @@ const translations = {
     "screenshot": "应用截图",
     "fileDetails": "文件信息",
     "regionLabel": "商店区域",
-    "regionGlobal": "国际区",
-    "regionCn": "中国区",
-    "regionGlobalShort": "国际",
+    "regionGlobal": "全球",
+    "regionCn": "中国",
+    "regionGlobalShort": "全球",
     "regionCnShort": "中国",
-    "cnDownloadIntro": "使用国区 PICO 账号（手机号）从中国商店下载所选应用。付费应用请先在中国商店购买。",
-    "cnRegisterIntro": "还没有国区 PICO 账号？",
+    "viewGrid": "网格",
+    "viewList": "列表",
+    "viewCompact": "紧凑",
+    "viewLabel": "视图",
+    "loginNote": "此设备会保持登录 30 天，使用时会自动续期。",
+    "cnDownloadIntro": "使用中国 PICO 账号（手机号）从中国商店下载所选应用。付费应用请先在中国商店购买。",
+    "cnRegisterIntro": "还没有中国 PICO 账号？",
     "cnRegisterLink": "前往 PICO 中国官网注册 ↗",
     "cnRegisterHint": "新手机号需要先在官网完成注册，再回到这里登录。",
-    "mobileLabel": "中国区手机号",
+    "mobileLabel": "中国手机号",
     "mobilePlaceholder": "13800138000",
     "smsCodePlaceholder": "短信验证码",
     "smsSending": "正在发送短信验证码…",
@@ -346,7 +358,7 @@ const translations = {
     "errSmsRateLimited": "PICO 暂时限制了短信发送频率，请等待几分钟后重试。",
     "errInvalidSmsCode": "短信验证码不正确，请核对后重试。",
     "errCodeExpired": "验证码请求已过期，请重新获取短信验证码。",
-    "cnLoginEyebrow": "PICO 中国区 / 账号",
+    "cnLoginEyebrow": "PICO 中国 / 账号",
     "cnLoginNote": "登录状态会保存在此设备 30 天，使用时会自动续期。"
   }
 };
@@ -377,6 +389,10 @@ let detailRequest = 0;
 let favorites = [];
 try { favorites = JSON.parse(localStorage.getItem('pico-store-favorites') || '[]'); } catch { favorites = []; }
 if (!Array.isArray(favorites)) favorites = [];
+function isFavorite(item, regionValue = region) {
+  return Boolean(item?.itemId) && favorites.some(saved => String(saved.itemId) === String(item.itemId)
+    && (saved.region || regionValue) === regionValue);
+}
 let region = selectedQuery.get('region') === 'cn' ? 'cn'
   : selectedQuery.get('region') === 'global' ? 'global'
     : localStorage.getItem('pico-store-region') === 'cn' ? 'cn' : 'global';
@@ -747,7 +763,7 @@ function render(state, snapshot = false) {
   fromSnapshot = snapshot;
   renderDetails(state);
   $('release-heading').textContent = state.name ?? state.packageName ?? '—';
-  $('favorite-toggle').textContent = t(favorites.some(item => item.itemId === state.itemId) ? 'favoriteRemove' : 'favoriteAdd');
+  $('favorite-toggle').textContent = t(isFavorite(state) ? 'favoriteRemove' : 'favoriteAdd');
   $('last-check').textContent = state.lastSuccessfulCheckAt
     ? `${t('lastCheck')}${formatTime(state.lastSuccessfulCheckAt)}` : t('catalogLookup');
   $('status-pill').textContent = !state.lastSuccessfulCheckAt && state.latestVersionCode
@@ -822,11 +838,14 @@ for (const button of document.querySelectorAll('.price-option')) {
 renderPriceFilter();
 on('favorite-toggle', 'click', () => {
   if (!currentState?.itemId) return;
-  favorites = favorites.some(item => String(item.itemId) === String(currentState.itemId))
-    ? favorites.filter(item => String(item.itemId) !== String(currentState.itemId))
+  const savedKey = item => String(item.itemId) === String(currentState.itemId) && (item.region || region) === region;
+  favorites = favorites.some(savedKey)
+    ? favorites.filter(item => !savedKey(item))
     : [...favorites, {
       itemId: currentState.itemId,
       packageName: currentState.packageName,
+      region,
+      device,
       name: currentState.name,
       slug: currentState.slug,
       iconUrl: currentState.iconUrl,
@@ -834,11 +853,13 @@ on('favorite-toggle', 'click', () => {
       genres: currentState.genres,
       price: currentState.price,
       currency: currentState.currency,
+      versionCode: currentState.versionCode,
+      appVersion: currentState.appVersion,
       score: currentState.score,
       updatedAt: currentState.updatedAt,
     }];
   localStorage.setItem('pico-store-favorites', JSON.stringify(favorites));
-  if ($('favorite-toggle')) $('favorite-toggle').textContent = t(favorites.some(item => String(item.itemId) === String(currentState.itemId)) ? 'favoriteRemove' : 'favoriteAdd');
+  if ($('favorite-toggle')) $('favorite-toggle').textContent = t(isFavorite(currentState) ? 'favoriteRemove' : 'favoriteAdd');
 });
 
 async function loadState() {
@@ -1037,11 +1058,17 @@ async function api(path, options = {}) {
 }
 
 function renderAccount() {
+  const signedIn = Boolean(account.authenticated);
+  if ($('login-shell')) $('login-shell').hidden = signedIn;
+  if ($('account-strip')) $('account-strip').hidden = !signedIn;
+  if ($('account-strip-label')) $('account-strip-label').textContent = account.email ?? '';
+  if ($('downloader-heading')) $('downloader-heading').hidden = signedIn;
+  if ($('downloader-heading-auth')) $('downloader-heading-auth').hidden = !signedIn;
   if ($('account-status')) {
     $('account-status').textContent = accountStatusKey ? t(accountStatusKey)
       : account.authenticated ? `${t('signedInAs')}${account.email ?? ''}` : t('signedOut');
   }
-  if ($('download-card')) $('download-card').hidden = !account.authenticated;
+  if ($('download-card')) $('download-card').hidden = !signedIn;
 }
 
 function setAccountStatus(key = null) {
@@ -1168,8 +1195,6 @@ function applyRegion({ reloadDetail = true } = {}) {
   }
   const intro = $('download-intro-text');
   if (intro) intro.textContent = region === 'cn' ? t('cnDownloadIntro') : t('downloadIntro');
-  const regionTag = $('download-region-tag');
-  if (regionTag) regionTag.textContent = `${t('regionLabel')}: ${region === 'cn' ? t('regionCn') : t('regionGlobal')}`;
   allApps = [];
   allAppsLoaded = false;
   allAppsLoading = false;
@@ -1451,29 +1476,35 @@ on('copy-md5', 'click', async () => {
   }
 });
 
-// A detail opened from the catalog should keep the catalog's navigation context
+// A detail opened from the catalog or favorites keeps that source as its path,
 // instead of claiming it was reached through search.
 function applyNavigationContext() {
-  if (new URLSearchParams(location.search).get('from') !== 'all-apps') return;
+  const from = new URLSearchParams(location.search).get('from');
+  const source = from === 'all-apps'
+    ? { path: '/all-apps/', label: locale === 'en' ? 'All apps' : '全部应用' }
+    : from === 'favorites'
+      ? { path: '/favorites/', label: locale === 'en' ? 'Favorites' : '收藏' }
+      : null;
+  if (!source) return;
   const basePath = locale === 'en' ? '/en' : '';
   const breadcrumb = $('app-breadcrumb-link');
   if (breadcrumb) {
-    const target = new URL(`${basePath}/all-apps/`, location.origin);
+    const target = new URL(`${basePath}${source.path}`, location.origin);
     target.searchParams.set('region', region);
     target.searchParams.set('device', device);
     breadcrumb.href = target.href;
-    breadcrumb.textContent = locale === 'en' ? 'All apps' : '全部应用';
+    breadcrumb.textContent = source.label;
   }
   const tabbar = document.querySelector('.tabbar');
   if (!tabbar) return;
-  const allApps = [...tabbar.querySelectorAll('a')].find(link => link.getAttribute('href')?.endsWith('/all-apps/'));
-  if (!allApps) return;
+  const sourceTab = [...tabbar.querySelectorAll('a')].find(link => link.getAttribute('href')?.endsWith(source.path));
+  if (!sourceTab) return;
   for (const link of tabbar.querySelectorAll('a')) {
     link.classList.remove('active');
     link.removeAttribute('aria-current');
   }
-  allApps.classList.add('active');
-  allApps.setAttribute('aria-current', 'page');
+  sourceTab.classList.add('active');
+  sourceTab.setAttribute('aria-current', 'page');
 }
 
 // Account and download state must exist before the first render, so boot last.
