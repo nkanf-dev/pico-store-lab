@@ -57,6 +57,18 @@ function parseImageUrl(value: unknown): string | null {
   } catch { return null; }
 }
 
+// PICO section/search payloads have no dedicated `icon` field. Their
+// `cover.square` is sometimes the real app icon (`/app_icon/` or `/icon/`)
+// and sometimes square marketing art (`/cover_art/square/`). Treating the
+// latter as an icon is what made lists paint a promo poster before swapping.
+function iconFromSquare(value: unknown): string | null {
+  const url = parseImageUrl(value);
+  if (!url) return null;
+  const path = new URL(url).pathname.toLowerCase();
+  if (path.includes('/cover_art/')) return null;
+  return /\/(?:app_)?icon(?:[\/.]|$)/i.test(path) ? url : null;
+}
+
 export interface RequestSpec {
   url: string;
   method: 'POST';
@@ -124,9 +136,33 @@ export interface SearchItem extends StoreTarget {
   versionCode: number | null;
   price: string;
   iconUrl: string | null;
+  coverUrl?: string | null;
 }
 
 export interface SearchResults { items: SearchItem[]; nextId: number | null }
+
+export interface SectionApp extends StoreTarget {
+  name: string;
+  versionCode: number | null;
+  // PICO's display version (for example 26.6.0) when the section row carries it.
+  appVersion?: string;
+  price: string;
+  currency: string;
+  iconUrl: string | null;
+  // Square cover art used as a temporary visual fallback when no real icon is
+  // available yet. Never rendered as the primary icon.
+  coverUrl?: string | null;
+  score: number | null;
+  // Unix seconds from PICO's `detail.app_update_time`.
+  updatedAt: number | null;
+  publisher: string;
+  genres: string;
+  // Original position in the store section, used by the website's
+  // "comprehensive" sort without changing the upstream API.
+  officialRank?: number;
+}
+
+export interface SectionPage { items: SectionApp[]; hasMore: boolean }
 
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('invalid PICO response');
@@ -233,15 +269,79 @@ export function parseSearchResults(response: unknown): SearchResults {
           !/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(packageName) || seen.has(itemId)) continue;
       seen.add(itemId);
       const cover = item.cover && typeof item.cover === 'object' ? item.cover as Record<string, unknown> : null;
+      const square = parseImageUrl(cover?.square);
+      const icon = iconFromSquare(cover?.square);
       items.push({ itemId, packageName, name: String(item.name || packageName),
         versionCode: Number.isSafeInteger(item.version_code) ? item.version_code as number : null,
         price: String(item.price ?? ''),
-        iconUrl: parseImageUrl(cover?.square) });
+        iconUrl: icon,
+        ...(square && !icon ? { coverUrl: square } : {}) });
     }
     if (group.has_more && Number.isSafeInteger(group.next_id) && (group.next_id as number) > 0)
       nextId ??= group.next_id as number;
   }
   return { items, nextId };
+}
+
+export function makeSectionRequest(
+  sectionId: number, options: StoreOptions = {}, page = 1, size = 100,
+): RequestSpec {
+  if (!Number.isSafeInteger(sectionId) || sectionId <= 0) throw new Error('valid section id required');
+  if (!Number.isSafeInteger(page) || page < 1 || page > 100) throw new Error('invalid section page');
+  if (!Number.isSafeInteger(size) || size < 1 || size > 100) throw new Error('invalid section page size');
+  return {
+    url: storeUrl('/api/app/v1/section/info', options), method: 'POST',
+    headers: storeHeaders(options.language),
+    body: JSON.stringify({ section_id: sectionId, pageable: { page, size } }),
+  };
+}
+
+// Section listings use the same item shape as search, plus the release metadata
+// needed to sort a full-store list by time. Malformed entries are skipped rather
+// than failing the whole page: a storefront sometimes carries stale rows.
+export function parseSectionPage(response: unknown): SectionPage {
+  const root = object(response);
+  // The China storefront reports 110203 once a section is exhausted instead of
+  // returning an empty page. It is the end of the list, not a failed lookup.
+  if (root.code === 110203) return { items: [], hasMore: false };
+  if (root.code !== 0) throw new Error('PICO section lookup failed');
+  const data = object(root.data);
+  // PICO omits `items` entirely on a page past the end while still echoing the
+  // requested page; that is an empty page, not a malformed response.
+  const rawItems = Array.isArray(data.items) ? data.items : [];
+  const seen = new Set<string>();
+  const items: SectionApp[] = [];
+  for (const itemValue of rawItems) {
+    if (!itemValue || typeof itemValue !== 'object' || Array.isArray(itemValue)) continue;
+    const item = itemValue as Record<string, unknown>;
+    const itemId = String(item.item_id ?? item.safe_item_id ?? '');
+    const packageName = item.package_name;
+    if (!/^[0-9]{1,20}$/.test(itemId) || typeof packageName !== 'string' ||
+        !/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(packageName) || seen.has(itemId)) continue;
+    seen.add(itemId);
+    const cover = item.cover && typeof item.cover === 'object' ? item.cover as Record<string, unknown> : null;
+    const square = parseImageUrl(cover?.square);
+    const icon = parseImageUrl(item.icon) ?? iconFromSquare(cover?.square);
+    const detail = item.detail && typeof item.detail === 'object' ? item.detail as Record<string, unknown> : {};
+    const versionCode = Number(item.version_code);
+    const appVersion = String(detail.app_version ?? item.version ?? '').trim();
+    const updatedAt = Number(detail.app_update_time ?? item.app_update_time);
+    const score = Number(item.score);
+    items.push({
+      itemId, packageName, name: String(item.name || packageName),
+      versionCode: Number.isSafeInteger(versionCode) && versionCode > 0 ? versionCode : null,
+      ...(appVersion ? { appVersion } : {}),
+      price: String(item.price ?? ''),
+      currency: String(item.currency ?? ''),
+      iconUrl: icon,
+      ...(square && !icon ? { coverUrl: square } : {}),
+      score: Number.isFinite(score) && score > 0 ? score : null,
+      updatedAt: Number.isSafeInteger(updatedAt) && updatedAt > 0 ? updatedAt : null,
+      publisher: String(detail.app_publisher ?? ''),
+      genres: String(detail.app_genres ?? item.genres ?? ''),
+    });
+  }
+  return { items, hasMore: data.has_more === true };
 }
 
 export type PriceFilter = 'free' | 'paid';

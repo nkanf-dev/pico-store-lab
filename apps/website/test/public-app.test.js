@@ -93,16 +93,16 @@ async function browser(override = () => undefined, href = 'https://example.test/
 test('switching languages preserves the signed-in account and works after reload', async () => {
   const page = await browser();
   const requestCount = page.calls.length;
-  assert.equal(page.get('account-status').textContent, 'Signed in as player@example.test');
+  assert.equal(page.get('account-status').textContent, 'Account: player@example.test');
   await page.click('language');
-  assert.equal(page.get('account-status').textContent, '已登录：player@example.test');
+  assert.equal(page.get('account-status').textContent, '账号：player@example.test');
   assert.equal(page.get('download-card').hidden, false);
   assert.equal(page.get('download-apk').href, '/api/download?itemId=111');
   assert.equal(page.calls.length, requestCount, 'changing language does not change the session');
   const reloaded = await browser(undefined, page.location.href);
-  assert.equal(reloaded.get('account-status').textContent, '已登录：player@example.test');
+  assert.equal(reloaded.get('account-status').textContent, '账号：player@example.test');
   await reloaded.click('language');
-  assert.equal(reloaded.get('account-status').textContent, 'Signed in as player@example.test');
+  assert.equal(reloaded.get('account-status').textContent, 'Account: player@example.test');
 });
 
 test('language switches preserve account progress and failed-logout warnings', async () => {
@@ -173,7 +173,7 @@ test('an unowned free app is acquired only after the explicit button click', asy
     if (path.startsWith('/api/download/info')) return Response.json({ error: 'entitlement_required', canAcquire: true }, { status: 402 });
     if (path === '/api/download/acquire') {
       assert.equal(init.method, 'POST');
-      assert.deepEqual(JSON.parse(init.body), { itemId: '111', packageName: 'com.example.a', region: 'global' });
+      assert.deepEqual(JSON.parse(init.body), { itemId: '111', packageName: 'com.example.a', region: 'global', device: 'A9210' });
       return Response.json(metadata(items[0]));
     }
   });

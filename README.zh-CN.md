@@ -8,7 +8,7 @@
 
 [English](README.md) · [在线使用](https://pico.kanglives.top/) · [安装指南](https://pico.kanglives.top/guides/install-global-apps/) · [下载客户端](https://pico.kanglives.top/download/)
 
-想在国区 PICO 上装 VRChat、YouTube VR 或 Virtual Desktop，商店里却搜不到？PICO Store Lab 可以帮你找到应用的 PICO 版本，用自己的 PICO 国际区账号下载，再安装到头显，不需要先给头显转区。需要 PICO 账号的应用可以选择国际区登录适配。
+想在中国 PICO 上装 VRChat、YouTube VR 或 Virtual Desktop，商店里却搜不到？PICO Store Lab 可以帮你找到应用的 PICO 版本，用自己的 PICO 全球账号下载，再安装到头显，不需要先给头显转区。需要 PICO 账号的应用可以选择全球登录适配。
 
 你可以在网页把安装包保存到电脑，也可以使用 Android 客户端，在头显上直接下载并安装。
 
@@ -16,12 +16,30 @@
 
 ![PICO Store Lab 中文首页与应用搜索](assets/screenshots/website-home-zh-CN.webp)
 
+## 网页端
+
+网站拆成独立的**首页**、**搜索**、**全部应用**、**收藏**和**应用详情**页面。选择的商店区域和设备会保留在网址里，切换设备时目录和下载兼容性会跟着刷新，不会丢掉当前页面。
+
+- **首页**说明两个商店共用一台头显的方式，并随所选商店区域和设备切换推荐应用。
+- **搜索**按应用名称检索当前商店，并可按分类、价格和排序筛选结果。
+- **全部应用**按页加载所选设备对应的目录，每页可选 20、50、100 条或全部；分类、价格和排序由接口处理，接近页尾时预加载下一页，点击表头也能排序。
+- **收藏**把应用及其区域、设备保存在当前浏览器；列表同时显示区域、版本、价格，并可切换列表、网格和紧凑视图。
+- **应用详情**展示当前区域和设备对应的版本、发行商、支持头显、截图与下载面板。只在其他头显上架的应用仍可从搜索结果进入详情。
+
+中国商店首页固定推荐 JigSpace 与 WPS Office；中间一张在 PICO Space Pro 上显示 **PICO TV**，其他机型显示 **PICO 视频**。
+
+![带分类、价格和排序菜单的搜索页](assets/screenshots/website-search-filters-zh-CN.webp)
+
+![全部应用页，支持分类、价格和排序筛选](assets/screenshots/website-all-apps-filters-zh-CN.webp)
+
+![收藏页，支持区域筛选与列表、网格、紧凑视图](assets/screenshots/website-favorites-zh-CN.webp)
+
 <a id="player-guide"></a>
 ## 下载与安装
 
-你需要一个 **PICO 国际区账号**。还没有账号？[前往 PICO 官网](https://sso-global.picoxr.com/)，选择 **Sign Up** 注册，完成后回到这里登录。
+你需要一个 **PICO 全球账号**。还没有账号？[前往 PICO 官网](https://sso-global.picoxr.com/)，选择 **Sign Up** 注册，完成后回到这里登录。
 
-注册、下载、安装的完整步骤和常见问题，都在[安装指南](https://pico.kanglives.top/guides/install-global-apps/)中。需要 PICO 账号的应用可按[国际区登录适配指南](https://pico.kanglives.top/guides/international-sign-in/)操作；想了解内部流程，可以读[技术原理](https://pico.kanglives.top/guides/how-adaptation-works/)。
+注册、下载、安装的完整步骤和常见问题，都在[安装指南](https://pico.kanglives.top/guides/install-global-apps/)中。需要 PICO 账号的应用可按[全球登录适配指南](https://pico.kanglives.top/guides/international-sign-in/)操作；想了解内部流程，可以读[技术原理](https://pico.kanglives.top/guides/how-adaptation-works/)。
 
 不同账号地区可获取的应用可能不同。付费应用请先在 PICO 商店购买，再下载。
 
@@ -32,9 +50,9 @@
 3. 尚未领取的免费应用，先点击**领取免费应用**。
 4. 点击**下载 APK**。下载完成后，使用头显的 APK 安装器或 ADB 安装。
 
-如果没收到邮件，请查看垃圾邮件，并确认填写的是 PICO 国际区账号的注册邮箱。
+如果没收到邮件，请查看垃圾邮件，并确认填写的是 PICO 全球账号的注册邮箱。
 
-**国区商店。** 网页下载面板提供**国际区 / 中国（大陆）**切换。选择**中国（大陆）**后会搜索国区商店（`appstore-cn.picoxr.com`），并使用国区手机号登录：填写手机号（国家码默认 86），点击**发送验证码**，输入短信验证码后点击**登录**。搜索与查看应用详情无需登录；下载则需要登录国区账号。国际区（邮箱）与国区（手机号）会话分别保存，可以同时登录，下载时各自使用对应区域的授权。短信验证码经由 PICO Matrix 服务发送，可能触发限流；若发送失败，请等待后再试，不要重复频繁请求。还没有国区账号？请先在 [PICO 官方通行证页面](https://sso.picoxr.com/passport)注册。
+**中国商店。** 网页下载面板提供**全球 / 中国**切换。选择**中国**后会搜索中国商店（`appstore-cn.picoxr.com`），并使用中国手机号登录：填写手机号（国家码默认 86），点击**发送验证码**，输入短信验证码后点击**登录**。搜索与查看应用详情无需登录；下载则需要登录中国账号。全球（邮箱）与中国（手机号）会话分别保存，可以同时登录，下载时各自使用对应区域的授权。短信验证码经由 PICO Matrix 服务发送，可能触发限流；若发送失败，请等待后再试，不要重复频繁请求。还没有中国账号？请先在 [PICO 官方通行证页面](https://sso.picoxr.com/passport)注册。
 
 ![网页下载面板，展示应用版本、文件大小与下载按钮](assets/screenshots/web-download-zh-CN.webp)
 
@@ -50,7 +68,7 @@
    ```
 
 2. 在头显应用库的**未知来源**中打开 **PICO Store Lab**。不同 PICO OS 版本的入口名称可能不同。
-3. 搜索应用，用 PICO 国际区账号邮箱和邮件验证码登录。
+3. 搜索应用，用 PICO 全球账号邮箱和邮件验证码登录。
 4. 免费应用点击**获取**，已拥有的应用点击**下载**。按系统提示允许 PICO Store Lab 安装应用，然后确认安装。
 5. 尚未购买的付费应用，点击**前往 PICO 商店**购买，再返回下载。
 
@@ -68,7 +86,7 @@
 - **macOS**：打开 DMG，将应用拖入 Applications。
 - **Linux**：在文件属性中允许 AppImage 作为程序执行，然后双击打开。
 
-在应用中选择一款应用，使用 PICO 国际区账号登录，点击**下载 APK**并选择保存位置。下载完成后，使用头显的 APK 安装器或 ADB 安装。
+在应用中选择一款应用，使用 PICO 全球账号登录，点击**下载 APK**并选择保存位置。下载完成后，使用头显的 APK 安装器或 ADB 安装。
 
 桌面窗口和 Android 的账号菜单中均可点击**检查更新**，获取新版本。
 
@@ -84,14 +102,14 @@ python -m pip install pico-store-lab
 
 以下命令都在已激活的虚拟环境中运行。
 
-**用国际区账号登录。** 先向邮箱发送一次性验证码，再用收到的验证码换取登录会话：
+**用全球账号登录。** 先向邮箱发送一次性验证码，再用收到的验证码换取登录会话：
 
 ```sh
 pico-store-py send-code --email you@example.com
 pico-store-py login --email you@example.com
 ```
 
-**搜索与查看应用。** 搜索应用并查看某个应用的详情；若想单独只查免费应用、或只查需要付费的应用，可分别加 `--price free`（仅显示免费）或 `--price paid`（仅显示付费），国际区、国区均适用：
+**搜索与查看应用。** 搜索应用并查看某个应用的详情；若想单独只查免费应用、或只查需要付费的应用，可分别加 `--price free`（仅显示免费）或 `--price paid`（仅显示付费），全球、中国均适用：
 
 ```sh
 pico-store-py search 'YouTube VR'
@@ -113,24 +131,24 @@ pico-store-py logout
 
 如需缩小搜索范围，可加 `--price free` 或 `--price paid`，例如 `pico-store-py --region cn search 视频 --price free`。筛选作用于当前搜索页。
 
-Python 命令行也支持国区商店。搜索和查看详情在 `--region cn` 下无需登录即可使用： 国区和国际区会话分别保存；不加 `--region` 时仍使用国际区商店。
+Python 命令行也支持中国商店。搜索和查看详情在 `--region cn` 下无需登录即可使用： 中国和全球会话分别保存；不加 `--region` 时仍使用全球商店。
 
 ```sh
 pico-store-py --region cn search AeriPane
 pico-store-py --region cn download --item-id 7680447105202274345 --package com.aeripane.pico --output ./AeriPane.apk
 ```
 
-国区账号推荐使用弹窗登录命令 `login-window`（别名 `login-gui`）。它会打开 PICO 官方登录窗口，让官方页面自行完成设备指纹与验证（必要时包括滑块），登录成功后自动关闭窗口，校验会话并按区域保存：
+中国账号推荐使用弹窗登录命令 `login-window`（别名 `login-gui`）。它会打开 PICO 官方登录窗口，让官方页面自行完成设备指纹与验证（必要时包括滑块），登录成功后自动关闭窗口，校验会话并按区域保存：
 
 ```sh
 pico-store-py --region cn login-window
 ```
 
-在官方窗口里用手机号和短信验证码完成登录即可。还没有国区账号？先到 [PICO 官网注册](https://sso.picoxr.com/passport/)。本机需要安装基于 Chromium 的浏览器：优先识别 Microsoft Edge 和 Google Chrome，也支持 Brave、Vivaldi、Opera、Arc、Thorium 等其他 Chromium 内核浏览器作为后备。窗口使用独立的临时浏览器配置，不会读取或改动你日常浏览器的资料；在登录前关闭窗口即取消本次登录。
+在官方窗口里用手机号和短信验证码完成登录即可。还没有中国账号？先到 [PICO 官网注册](https://sso.picoxr.com/passport/)。本机需要安装基于 Chromium 的浏览器：优先识别 Microsoft Edge 和 Google Chrome，也支持 Brave、Vivaldi、Opera、Arc、Thorium 等其他 Chromium 内核浏览器作为后备。窗口使用独立的临时浏览器配置，不会读取或改动你日常浏览器的资料；在登录前关闭窗口即取消本次登录。
 
 > 命令行直连短信流程（`pico-store-py --region cn send-code --mobile ...` 后再 `login --mobile ...`）直接请求账号接口，可能被 PICO 设备风控拒绝（例如 error 7），因为命令行客户端无法运行官方的设备注册与风控 SDK（官方 App 和官方网页会运行）。该流程保留以兼容旧用法，但推荐改用 `login-window`。
 
-国区和国际区分别登录；不加 `--region` 时仍使用国际区商店。更多用法见 [Python 指南](packages/python/README.md)。
+中国和全球分别登录；不加 `--region` 时仍使用全球商店。更多用法见 [Python 指南](packages/python/README.md)。
 
 ## 开发者文档
 
