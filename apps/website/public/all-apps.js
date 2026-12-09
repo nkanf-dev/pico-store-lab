@@ -26,6 +26,7 @@ const copy = {
     empty: '这个商店和当前设备没有可用应用。',
     filteredEmpty: '没有符合筛选条件的应用。',
     failed: '无法加载应用列表，请稍后重试。',
+    searchFailed: '暂时无法搜索，请稍后重试。',
     free: '免费',
     version: '版本',
     category: '分类',
@@ -116,10 +117,10 @@ function syncSortSelect() {
   const select = $('all-apps-sort');
   if (!select) return;
   let mode = 'comprehensive';
-  if (sortKey === 'updated') mode = 'updated';
-  else if (sortKey === 'rating') mode = 'rating';
-  else if (sortKey === 'price') mode = 'price';
-  else if (sortKey === 'name') mode = 'name';
+  if (sortKey === 'updated' && sortDirection === 'desc') mode = 'updated';
+  else if (sortKey === 'rating' && sortDirection === 'desc') mode = 'rating';
+  else if (sortKey === 'price' && sortDirection === 'asc') mode = 'price';
+  else if (sortKey === 'name' && sortDirection === 'asc') mode = 'name';
   select.value = mode;
 }
 
@@ -138,7 +139,7 @@ function setSortMode(mode) {
     sortDirection = 'desc';
   } else {
     sortKey = 'comprehensive';
-    sortDirection = 'desc';
+    sortDirection = 'asc';
   }
   render();
 }
@@ -159,8 +160,8 @@ function versionLabel(item) {
 }
 
 let sortKey = 'comprehensive';
-let sortDirection = 'desc';
-const DEFAULT_DIRECTION = { name: 'asc', category: 'asc', version: 'desc', rating: 'desc', price: 'asc', updated: 'desc', comprehensive: 'desc' };
+let sortDirection = 'asc';
+const DEFAULT_DIRECTION = { name: 'asc', category: 'asc', version: 'desc', rating: 'desc', price: 'asc', updated: 'desc', comprehensive: 'asc' };
 
 function sortMark(key) {
   if (sortKey !== key) return '↕';
@@ -353,7 +354,7 @@ function ensurePreloadHost() {
 
 function queryString(page, size) {
   const query = new URLSearchParams({
-    region, device, sort: sortKey, category: categoryFilter, price: priceFilter,
+    region, device, sort: sortKey, order: sortDirection, category: categoryFilter, price: priceFilter,
     page: String(page), pageSize: String(size), lang: locale === 'zh-CN' ? 'zh' : 'en',
   });
   if (textFilter) query.set('q', textFilter);
@@ -597,7 +598,7 @@ function changeContext(nextRegion, nextDevice) {
   priceFilter = 'all';
   textFilter = '';
   sortKey = 'comprehensive';
-  sortDirection = 'desc';
+  sortDirection = 'asc';
   if ($('all-apps-search-word')) $('all-apps-search-word').value = '';
   renderFilterOptions();
   if ($('all-apps-sort')) $('all-apps-sort').value = 'comprehensive';
@@ -628,11 +629,11 @@ $('all-apps-search-form')?.addEventListener('submit', event => {
 });
 
 $('all-apps-search-word')?.addEventListener('search', event => {
-  if (!event.target.value) clearTextSearch();
+  if (!event.target.value && textFilter) clearTextSearch();
 });
 
 $('all-apps-search-word')?.addEventListener('input', event => {
-  if (!event.target.value) clearTextSearch();
+  if (!event.target.value && textFilter) clearTextSearch();
 });
 
 $('all-apps-category')?.addEventListener('change', event => {

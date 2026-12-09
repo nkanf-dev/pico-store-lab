@@ -159,18 +159,86 @@ async function fetchSectionPageItems(sectionId, region, language, deviceName, fe
   return items;
 }
 
-function sortAppList(items, sort, region) {
+const SORT_DEFAULT_ORDER = {
+  updated: 'desc',
+  name: 'asc',
+  rating: 'desc',
+  price: 'asc',
+  comprehensive: 'asc',
+  version: 'desc',
+  category: 'asc',
+};
+
+function defaultSortOrder(sort) {
+  return SORT_DEFAULT_ORDER[sort] ?? 'desc';
+}
+
+function versionDisplayLabel(item) {
+  if (item.appVersion) return String(item.appVersion).trim();
+  const code = Number(item.versionCode);
+  return Number.isSafeInteger(code) && code > 0 && code < 1000000 ? `v${code}` : '';
+}
+
+function sortAppList(items, sort, region, order = defaultSortOrder(sort)) {
+  const dir = order === 'asc' ? 1 : -1;
+  const locale = region === 'cn' ? 'zh-CN' : 'en';
+  const textCollator = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' });
   const byUpdated = (a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0);
-  const byName = (a, b) => a.name.localeCompare(b.name, region === 'cn' ? 'zh-CN' : 'en');
-  const byPrice = (a, b) => (Number(a.price) || 0) - (Number(b.price) || 0);
+  const byName = (a, b) => a.name.localeCompare(b.name, locale);
+  const compareNullable = (left, right, cmp, fallback) => {
+    const leftMissing = left == null || left === '';
+    const rightMissing = right == null || right === '';
+    if (leftMissing && rightMissing) return fallback();
+    if (leftMissing || rightMissing) return leftMissing ? 1 : -1;
+    const result = cmp(left, right);
+    return result !== 0 ? result * dir : fallback();
+  };
   // PICO's section order is the closest thing to its "comprehensive" ranking;
   // keep the upstream position instead of inventing a score of our own.
-  const byComprehensive = (a, b) => (a.officialRank ?? Number.MAX_SAFE_INTEGER) - (b.officialRank ?? Number.MAX_SAFE_INTEGER);
-  if (sort === 'comprehensive') return items.sort((a, b) => byComprehensive(a, b) || byUpdated(a, b) || byName(a, b));
-  if (sort === 'name') return items.sort((a, b) => byName(a, b) || byUpdated(a, b));
-  if (sort === 'rating') return items.sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || byUpdated(a, b));
-  if (sort === 'price') return items.sort((a, b) => byPrice(a, b) || byName(a, b));
-  return items.sort((a, b) => byUpdated(a, b) || byName(a, b));
+  if (sort === 'comprehensive') {
+    return items.sort((a, b) => compareNullable(
+      a.officialRank ?? null, b.officialRank ?? null,
+      (x, y) => x - y,
+      () => byUpdated(a, b) || byName(a, b),
+    ));
+  }
+  if (sort === 'name') return items.sort((a, b) => (byName(a, b) * dir) || byUpdated(a, b));
+  if (sort === 'rating') {
+    return items.sort((a, b) => compareNullable(
+      typeof a.score === 'number' && Number.isFinite(a.score) ? a.score : null,
+      typeof b.score === 'number' && Number.isFinite(b.score) ? b.score : null,
+      (x, y) => x - y,
+      () => byUpdated(a, b) || byName(a, b),
+    ));
+  }
+  if (sort === 'price') {
+    return items.sort((a, b) => compareNullable(
+      String(a.price ?? '').trim() !== '' && Number.isFinite(Number(a.price)) ? Number(a.price) : null,
+      String(b.price ?? '').trim() !== '' && Number.isFinite(Number(b.price)) ? Number(b.price) : null,
+      (x, y) => x - y,
+      () => byName(a, b),
+    ));
+  }
+  if (sort === 'version') {
+    return items.sort((a, b) => compareNullable(
+      versionDisplayLabel(a), versionDisplayLabel(b),
+      (x, y) => textCollator.compare(x, y),
+      () => byUpdated(a, b) || byName(a, b),
+    ));
+  }
+  if (sort === 'category') {
+    return items.sort((a, b) => compareNullable(
+      genresOf(a).join(' · '), genresOf(b).join(' · '),
+      (x, y) => textCollator.compare(x, y),
+      () => byName(a, b),
+    ));
+  }
+  return items.sort((a, b) => compareNullable(
+    typeof a.updatedAt === 'number' && Number.isFinite(a.updatedAt) ? a.updatedAt : null,
+    typeof b.updatedAt === 'number' && Number.isFinite(b.updatedAt) ? b.updatedAt : null,
+    (x, y) => x - y,
+    () => byName(a, b),
+  ));
 }
 
 async function loadAllApps(region, language = 'zh', device = DEFAULT_DEVICE, fetchImpl = fetch) {
@@ -694,9 +762,14 @@ export default {
       const region = regionFrom(url.searchParams.get('region'));
       const language = languageFrom(url.searchParams.get('lang'));
       const sort = url.searchParams.get('sort') ?? 'updated';
-      if (!['updated', 'name', 'rating', 'price', 'comprehensive'].includes(sort)) {
+      if (!Object.hasOwn(SORT_DEFAULT_ORDER, sort)) {
         return Response.json({ error: 'invalid_sort' }, { status: 400 });
       }
+      const orderParam = url.searchParams.get('order');
+      if (orderParam !== null && orderParam !== '' && !['asc', 'desc'].includes(orderParam)) {
+        return Response.json({ error: 'invalid_sort_order' }, { status: 400 });
+      }
+      const order = orderParam || defaultSortOrder(sort);
       let device;
       try {
         device = deviceFrom(url.searchParams.get('device'));
@@ -739,12 +812,12 @@ export default {
           items = matches;
         }
         items = items.filter(item => matchesCategory(item, category)).filter(item => matchesPrice(item, price));
-        const sorted = sortAppList(items, sort, region);
+        const sorted = sortAppList(items, sort, region, order);
         const total = sorted.length;
         const pageTotal = paginate ? Math.max(1, Math.ceil(total / pageSize)) : 1;
         const pageItems = paginate ? sorted.slice((page - 1) * pageSize, page * pageSize) : sorted;
         return Response.json({
-          ...result, sort, total, page: paginate ? page : 1,
+          ...result, sort, order, total, page: paginate ? page : 1,
           pageSize: paginate ? pageSize : total, pageTotal, items: pageItems,
         }, {
           headers: { 'Cache-Control': `public, max-age=${APP_LIST_CACHE_SECONDS}` },

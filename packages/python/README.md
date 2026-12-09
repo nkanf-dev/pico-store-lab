@@ -17,7 +17,7 @@ auth = client.login(email, code_from_user)
 client.download(target, auth, Path("selected-app.apk"))
 ```
 
-Choose the store with `StoreConfig.for_region("global")` (the default) or `StoreConfig.for_region("cn")` for China. China accounts sign in with a phone number and SMS code:
+Choose the store with `StoreConfig.for_region("global")` (the default) or `StoreConfig.for_region("cn")` for mainland China. China accounts sign in with a phone number and SMS code:
 
 ```python
 from pico_store_lab import StoreConfig

@@ -25,7 +25,7 @@ The discovery section has an **All apps / 全部应用** page. `GET /api/apps` w
 Query parameters:
 
 - `region=global|cn` and `device=B3110|A9210|A8A10|A8110|A7H10`.
-- `sort=updated|name|rating`; the default `updated` puts the newest `detail.app_update_time` first. An unsupported value returns HTTP 400 `invalid_sort`.
+- `sort=updated|name|rating|price|comprehensive|version|category` and optional `order=asc|desc`; the default `updated` puts the newest `detail.app_update_time` first. An unsupported value returns HTTP 400 `invalid_sort` or `invalid_sort_order`.
 - `category` (`sports`, `simulation`, …), `price=all|free|paid`, and `q` for a name, publisher or genre search. Invalid filters return HTTP 400.
 - `page` (1-based) and `pageSize` (20, 50, 100, or up to 500). Omitting both keeps the legacy behaviour of returning the complete merged list. The response includes `total`, `page`, `pageSize`, `pageTotal` and the sliced `items`.
 

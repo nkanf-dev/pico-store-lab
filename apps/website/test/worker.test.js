@@ -201,6 +201,8 @@ test('standalone search, catalog and detail pages render their own controls', ()
     assert.match(allAppsScript, /A7H10/);
     assert.match(allAppsScript, /\/api\/apps\?/);
     assert.match(allAppsScript, /pageSize/);
+    assert.match(allAppsScript, /order:\s*sortDirection/);
+    assert.match(allAppsScript, /searchFailed:\s*'暂时无法搜索/);
     assert.doesNotMatch(allAppsHtml, /id="all-apps-query"/);
     assert.doesNotMatch(allAppsHtml, /id="all-apps-pagination"/);
     assert.match(allAppsHtml, /class="store-toolbar"/);
@@ -473,11 +475,11 @@ test('China SMS login requires the ticket returned by send-code', async () => {
   } finally { env.DB.close(); }
 });
 
-test('the all-apps endpoint aggregates section pages and supports time/name/rating sorts', async () => {
+test('the all-apps endpoint aggregates section pages and supports sorting in either direction', async () => {
   const env = testEnv();
   const items = [
-    { item_id: 1, package_name: 'com.example.alpha', name: 'Alpha', version_code: 1, price: '0', currency: 'USD', score: 4.0, cover: { square: 'https://cdn.example/a.png' }, detail: { app_update_time: '100', app_publisher: 'A', app_genres: 'Game' } },
-    { item_id: 2, package_name: 'com.example.beta', name: 'Beta', version_code: 2, price: '5.99', currency: 'USD', score: 4.8, cover: { square: 'https://cdn.example/b.png' }, detail: { app_update_time: '200', app_publisher: 'B', app_genres: 'App' } },
+    { item_id: 1, package_name: 'com.example.alpha', name: 'Alpha', version_code: 1, price: '0', currency: 'USD', score: 4.0, cover: { square: 'https://cdn.example/a.png' }, detail: { app_update_time: '100', app_publisher: 'A', app_genres: 'Game', app_version: '2.10.0' } },
+    { item_id: 2, package_name: 'com.example.beta', name: 'Beta', version_code: 2, price: '5.99', currency: 'USD', score: 4.8, cover: { square: 'https://cdn.example/b.png' }, detail: { app_update_time: '200', app_publisher: 'B', app_genres: 'App', app_version: '2.2.0' } },
     { item_id: 3, package_name: 'com.example.gamma', name: 'Gamma', version_code: 3, price: '0', currency: 'USD', score: 0, detail: { app_update_time: '150' } },
   ];
   const sectionCalls = [];
@@ -495,19 +497,43 @@ test('the all-apps endpoint aggregates section pages and supports time/name/rati
       assert.equal(updatedBody.items[0].updatedAt, 200);
       assert.deepEqual(sectionCalls, [{ section: 51, page: 1 }]);
 
+      const updatedAsc = await (await worker.fetch(request('/api/apps?region=global&sort=updated&order=asc'), env)).json();
+      assert.deepEqual(updatedAsc.items.map(item => item.name), ['Alpha', 'Gamma', 'Beta']);
+
       const comprehensive = await (await worker.fetch(request('/api/apps?region=global&sort=comprehensive'), env)).json();
       assert.deepEqual(comprehensive.items.map(item => item.name), ['Alpha', 'Beta', 'Gamma']);
       assert.deepEqual(comprehensive.items.map(item => item.officialRank), [0, 1, 2]);
 
       const rating = await (await worker.fetch(request('/api/apps?region=global&sort=rating'), env)).json();
       assert.deepEqual(rating.items.map(item => item.name), ['Beta', 'Alpha', 'Gamma']);
+      const ratingAsc = await (await worker.fetch(request('/api/apps?region=global&sort=rating&order=asc'), env)).json();
+      assert.deepEqual(ratingAsc.items.map(item => item.name), ['Alpha', 'Beta', 'Gamma']);
 
       const named = await (await worker.fetch(request('/api/apps?region=global&sort=name'), env)).json();
       assert.deepEqual(named.items.map(item => item.name), ['Alpha', 'Beta', 'Gamma']);
+      const namedDesc = await (await worker.fetch(request('/api/apps?region=global&sort=name&order=desc'), env)).json();
+      assert.deepEqual(namedDesc.items.map(item => item.name), ['Gamma', 'Beta', 'Alpha']);
+
+      const pricedDesc = await (await worker.fetch(request('/api/apps?region=global&sort=price&order=desc'), env)).json();
+      assert.deepEqual(pricedDesc.items.map(item => item.name), ['Beta', 'Alpha', 'Gamma']);
+
+      const versionDesc = await (await worker.fetch(request('/api/apps?region=global&sort=version&order=desc'), env)).json();
+      assert.deepEqual(versionDesc.items.map(item => item.name), ['Gamma', 'Alpha', 'Beta']);
+      const versionAsc = await (await worker.fetch(request('/api/apps?region=global&sort=version&order=asc'), env)).json();
+      assert.deepEqual(versionAsc.items.map(item => item.name), ['Beta', 'Alpha', 'Gamma']);
+
+      const categoryAsc = await (await worker.fetch(request('/api/apps?region=global&sort=category&order=asc'), env)).json();
+      assert.deepEqual(categoryAsc.items.map(item => item.name), ['Beta', 'Alpha', 'Gamma']);
+      const categoryDesc = await (await worker.fetch(request('/api/apps?region=global&sort=category&order=desc'), env)).json();
+      assert.deepEqual(categoryDesc.items.map(item => item.name), ['Alpha', 'Beta', 'Gamma']);
 
       const invalid = await worker.fetch(request('/api/apps?region=global&sort=wat'), env);
       assert.equal(invalid.status, 400);
       assert.equal((await invalid.json()).error, 'invalid_sort');
+
+      const invalidOrder = await worker.fetch(request('/api/apps?region=global&sort=name&order=sideways'), env);
+      assert.equal(invalidOrder.status, 400);
+      assert.equal((await invalidOrder.json()).error, 'invalid_sort_order');
     });
   } finally { env.DB.close(); }
 });
@@ -1127,5 +1153,26 @@ test('support probes cannot claim apps or inspect an unauthorized account downlo
       assert.equal((await worker.fetch(request(path, { headers: { cookie } }), env)).status, 402);
       assert.equal(calls.some(call => call.url.includes('cdn.picoxr') || call.url.includes('/item/price')), false);
     });
+  } finally { env.DB.close(); }
+});
+
+test('standalone pages are routed through the worker for language query redirects', async () => {
+  const rawConfig = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8')
+    .replace(/^\s*\/\/.*$/gm, '');
+  const wrangler = JSON.parse(rawConfig);
+  const workerRoutes = new Set(wrangler.assets?.run_worker_first ?? []);
+  for (const pattern of ['/search/*', '/en/search/*', '/all-apps/*', '/en/all-apps/*', '/favorites/*', '/en/favorites/*', '/app/*', '/en/app/*']) {
+    assert.ok(workerRoutes.has(pattern), `run_worker_first missing ${pattern}`);
+  }
+  const env = testEnv();
+  try {
+    for (const path of ['/search/', '/all-apps/', '/favorites/', '/app/']) {
+      const toEn = await worker.fetch(request(`${path}?lang=en&region=cn`), env);
+      assert.equal(toEn.status, 301);
+      assert.equal(toEn.headers.get('location'), `https://example.test/en${path}?region=cn`);
+      const toZh = await worker.fetch(request(`/en${path}?lang=zh-CN&region=cn`), env);
+      assert.equal(toZh.status, 301);
+      assert.equal(toZh.headers.get('location'), `https://example.test${path}?region=cn`);
+    }
   } finally { env.DB.close(); }
 });

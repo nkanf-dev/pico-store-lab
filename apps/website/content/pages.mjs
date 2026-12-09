@@ -149,7 +149,7 @@ export const apps = [
       faq: [
         { q: 'Will the app open automatically?', a: 'Open Virtual Desktop yourself from the headset library after installation.' },
         { q: 'Do I need to purchase it first?', a: 'Yes. Purchase Virtual Desktop with your own PICO global account in the official store before downloading the APK.' },
-        { q: 'What is global sign-in adaptation?', a: 'It lets apps that use PICO account components sign in with an global account on a China headset. The headset app offers the adapted installation after download.' },
+        { q: 'What is global sign-in adaptation?', a: 'It lets apps that use PICO account components sign in with a global account on a China headset. The headset app offers the adapted installation after download.' },
       ],
     },
   },
@@ -339,7 +339,7 @@ export const adaptationTechGuide = {
     title: 'How does global sign-in adaptation work?',
     description: 'See how PICO Store Lab detects an app, selects a profile, prepares an adapted APK, and installs it.',
     sections: [
-      { id: 'why', title: 'Why adaptation helps', paragraphs: ['Some PICO apps use headset account components for sign-in. On a China headset, an global app may not reach the global account service it expects. Adaptation connects those calls to an account runtime the app can use.', 'PICO Store Lab processes an APK only after you download it and choose the adapted copy. You open the installed app yourself from the library.'] },
+      { id: 'why', title: 'Why adaptation helps', paragraphs: ['Some PICO apps use headset account components for sign-in. On a China headset, a global app may not reach the global account service it expects. Adaptation connects those calls to an account runtime the app can use.', 'PICO Store Lab processes an APK only after you download it and choose the adapted copy. You open the installed app yourself from the library.'] },
       { id: 'detect', title: 'Inspect the downloaded APK', paragraphs: ['Lab downloads an original PICO APK available to your account and reads its package name, version, entry point, native libraries and account component references. Detection determines whether adaptation is offered. The original APK remains a separate installation choice.'] },
       { id: 'profiles', title: 'A profile chooses the app-specific changes', paragraphs: ['Each profile is independently updatable and includes matching rules, priority, adaptation code and a recipe. The general profile has the lowest priority and handles recognized PICO account integrations. A profile made for a particular app has higher priority; Virtual Desktop is one example. Lab selects a profile from those rules.', 'When an app version changes, Lab still lets you try an existing profile. Before rewriting, the profile checks each target file and byte sequence against its recipe. If they differ, adaptation stops while the original download and installed copy remain available.'] },
       { id: 'rewrite', title: 'Prepare the adapted APK', paragraphs: ['The general profile routes recognized PICO account components to a runtime packaged with the APK. Dedicated profiles can also handle app-specific startup and integrity logic, as Virtual Desktop does for its managed and native code. Bridge supplies the shared inspection, writing, signing and installation steps.', 'The adapted copy uses a separate package name and a signature created by Lab on the headset, so it can coexist with the original. Lab checks the prepared APK before handing it to the Android installer.'] },
