@@ -129,6 +129,7 @@ export class PicoStoreClient {
     const auth: PicoAuth = {
       uid: String(userId),
       x_tt_token: response.headers.get('x-tt-token') ?? '', cookies,
+      region: this.options.region ?? 'global',
     };
     if (!auth.x_tt_token && !cookies.sessionid && !cookies.sessionid_ss && !cookies.sid_tt) {
       throw new Error('PICO login returned no usable session');

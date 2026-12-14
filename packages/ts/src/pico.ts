@@ -14,6 +14,7 @@ export const SUPPORTED_DEVICES = ['B3110', 'A9210', 'A8A10', 'A8110', 'A7H10'] a
 // `StoreConfig.for_region("cn")` (B3110 / app 8562 / passport aid 305817).
 // The app API keeps client_type 1; client_type 3 identifies the web store only.
 export const CN_STORE_OPTIONS: StoreOptions = {
+  region: 'cn',
   storeHost: CN_STORE_HOST,
   accountHost: CN_ACCOUNT_HOST,
   webStoreHost: CN_WEB_STORE_HOST,
@@ -83,6 +84,7 @@ export interface RequestSpec {
 }
 
 export interface StoreOptions {
+  region?: StoreRegion;
   uid?: string;
   language?: string;
   zone?: string;
@@ -102,6 +104,7 @@ export interface PicoAuth {
   uid?: string;
   x_tt_token?: string;
   cookies?: Record<string, string>;
+  region?: StoreRegion;
 }
 
 export interface PublicItem {
@@ -218,11 +221,14 @@ export function makePublicItemRequest(options: StoreOptions = {}, target: StoreT
 
 export function makeAccountItemRequest(auth: PicoAuth, options: StoreOptions, target: StoreTarget): RequestSpec {
   const request = makePublicItemRequest({ ...options, uid: auth.uid ?? '0' }, target);
-  return { ...request, headers: { ...request.headers, ...authHeaders(auth) } };
+  return { ...request, headers: { ...request.headers, ...authHeaders(auth, options) } };
 }
 
-function authHeaders(auth: PicoAuth): Record<string, string> {
+function authHeaders(auth: PicoAuth, options: StoreOptions = {}): Record<string, string> {
   if (!auth.x_tt_token && !Object.keys(auth.cookies ?? {}).length) throw new Error('authenticated PICO session required');
+  if ((auth.region ?? 'global') !== (options.region ?? 'global')) {
+    throw new Error('session region does not match the selected store region');
+  }
   const headers: Record<string, string> = {};
   if (auth.x_tt_token) headers['X-Tt-Token'] = auth.x_tt_token;
   if (auth.cookies) headers.Cookie = Object.entries(auth.cookies).map(([key, value]) => `${key}=${value}`).join('; ');
@@ -233,7 +239,7 @@ export function makeFreeAcquisitionRequest(auth: PicoAuth, item: PublicItem, opt
   if (!/^0(?:\.0+)?$/.test(item.price) || !item.currency) throw new Error('free app price and currency required');
   return {
     url: storeUrl('/api/app/v1/item/price', { ...options, uid: auth.uid ?? '0' }), method: 'POST',
-    headers: { ...storeHeaders(options.language), ...authHeaders(auth) },
+    headers: { ...storeHeaders(options.language), ...authHeaders(auth, options) },
     body: `{"item_id":${item.itemId},"is_free_entitlment":true,"currency":${JSON.stringify(item.currency)},"amount":${JSON.stringify(item.price)},"support_cross_pay":false}`,
   };
 }
@@ -428,7 +434,7 @@ export function encodeAccountField(value: string): string {
 }
 
 export function makeAccountRequest(kind: 'send-code' | 'login', email: string, code?: string, options: StoreOptions = {}): RequestSpec {
-  if ((options.accountHost ?? ACCOUNT_HOST) === CN_ACCOUNT_HOST) {
+  if ((options.region ?? 'global') !== 'global' || options.accountHost === CN_ACCOUNT_HOST) {
     throw new Error('use mobile verification for the China region');
   }
   if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error('valid email required');
@@ -453,7 +459,7 @@ export function makeMobileAccountRequest(
 ): RequestSpec {
   const settings: StoreOptions = { ...CN_STORE_OPTIONS, ...options.storeOptions };
   const countryCode = options.countryCode ?? '86';
-  if ((settings.accountHost ?? ACCOUNT_HOST) !== CN_ACCOUNT_HOST) {
+  if (settings.region !== 'cn' || settings.accountHost !== CN_ACCOUNT_HOST) {
     throw new Error('mobile verification requires the China region');
   }
   if (!/^[1-9][0-9]{0,2}$/.test(countryCode)) {
@@ -502,7 +508,7 @@ export function makeMobileAccountRequest(
 export function makeDownloadInfoRequest(auth: PicoAuth, options: StoreOptions = {}, target: StoreTarget = DEFAULT_TARGET): RequestSpec {
   validateTarget(target);
   const headers = storeHeaders(options.language);
-  Object.assign(headers, authHeaders(auth));
+  Object.assign(headers, authHeaders(auth, options));
   return {
     url: storeUrl('/api/app/v1/download/info', { ...options, uid: auth.uid ?? '0' }),
     method: 'POST',

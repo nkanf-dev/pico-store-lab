@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   CN_ACCOUNT_HOST, CN_STORE_HOST, encodeAccountField, makeAccountRequest, makeMobileAccountRequest,
   makeSearchRequest, storeOptionsForDevice, storeOptionsForRegion, validateRegion,
+  makeAccountItemRequest, DEFAULT_TARGET,
 } from '../dist/index.js';
 
 // Reverse of the SDK's XOR field encoding so tests can assert the decoded form.
@@ -40,6 +41,14 @@ test('device presets cover Space Pro and reject unknown models', () => {
   const url = new URL(makeSearchRequest('视频', options).url);
   assert.equal(url.searchParams.get('device_name'), 'B3110');
   assert.throws(() => storeOptionsForDevice('unknown'), /unsupported PICO device/);
+});
+
+test('sessions cannot cross store regions', () => {
+  const auth = { uid: '1', x_tt_token: 'token', region: 'global' };
+  assert.throws(() => makeAccountItemRequest(auth, storeOptionsForRegion('cn'), DEFAULT_TARGET),
+    /session region does not match/);
+  assert.equal(makeAccountItemRequest({ ...auth, region: 'cn' }, storeOptionsForRegion('cn'), DEFAULT_TARGET)
+    .headers['X-Tt-Token'], 'token');
 });
 
 test('China search targets the CN aggregation endpoint', () => {
