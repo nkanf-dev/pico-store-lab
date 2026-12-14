@@ -9,6 +9,7 @@ const val PICO_ITEM_ID: String = "7288745304105664518"
 const val PICO_PACKAGE: String = "com.vrchat.android"
 const val OFFICIAL_STORE_URL: String =
     "https://store-global.picoxr.com/jp/detail/1/7288745304105664518"
+val SUPPORTED_DEVICES = listOf("B3110", "A9210", "A8A10", "A8110", "A7H10")
 data class StoreTarget(val itemId: String, val packageName: String, val name: String = packageName) {
     init {
         require(Regex("^[0-9]{1,20}$").matches(itemId)) { "valid PICO item ID required" }
@@ -32,7 +33,37 @@ data class PicoStoreConfig(
     val zone: String = "Asia/Shanghai",
     val passportAid: String = "308733",
     val devicePlatform: String = "android",
-)
+    val region: String = "global",
+) {
+    init {
+        require(region == "global" || region == "cn") { "region must be global or cn" }
+    }
+
+    fun withDevice(device: String): PicoStoreConfig {
+        require(device in SUPPORTED_DEVICES) { "unsupported PICO device" }
+        return copy(deviceName = device)
+    }
+
+    companion object {
+        @JvmStatic
+        fun forRegion(region: String): PicoStoreConfig = when (region) {
+            "global" -> PicoStoreConfig()
+            "cn" -> PicoStoreConfig(
+                storeHost = "https://appstore-cn.picoxr.com",
+                accountHost = "https://matrix-cn.picovr.com",
+                webStoreHost = "https://store.picoxr.com",
+                webRegion = "cn",
+                manifestVersionCode = "401000505",
+                deviceName = "B3110",
+                appId = "8562",
+                language = "zh",
+                passportAid = "305817",
+                region = "cn",
+            )
+            else -> throw IllegalArgumentException("region must be global or cn")
+        }
+    }
+}
 
 data class RequestSpec(val url: String, val headers: Map<String, String>, val body: String)
 
@@ -40,6 +71,7 @@ data class PicoAuth(
     val uid: String = "0",
     val token: String = "",
     val cookies: Map<String, String> = emptyMap(),
+    val region: String = "global",
 )
 
 data class PublicItem(
@@ -104,6 +136,7 @@ object PicoProtocol {
     }
     private fun authHeaders(auth: PicoAuth, config: PicoStoreConfig): Map<String, String> {
         require(auth.token.isNotEmpty() || auth.cookies.isNotEmpty()) { "authenticated PICO session required" }
+        require(auth.region == config.region) { "session region does not match the selected store region" }
         return buildMap {
             put("Content-Type", "application/json")
             put("Locale", config.language)
@@ -247,14 +280,11 @@ object PicoProtocol {
     @JvmStatic
     fun accountRequest(kind: String, email: String, code: String? = null,
         config: PicoStoreConfig = PicoStoreConfig()): RequestSpec {
+        require(config.region == "global") { "use mobile verification for the China region" }
         require(Regex("^\\S+@\\S+\\.\\S+$").matches(email)) { "valid email required" }
         require(kind == "send-code" || kind == "login") { "unknown account action" }
         require(kind != "login" || !code.isNullOrEmpty()) { "verification code required" }
         val path = if (kind == "send-code") "/passport/email/send_code/" else "/passport/app/email/code_login/"
-        val query = linkedMapOf(
-            "multi_login" to "1", "account_sdk_source" to "app", "passport-sdk-version" to "30490",
-            "aid" to config.passportAid, "device_platform" to config.devicePlatform,
-        ).entries.joinToString("&") { (key, value) -> "$key=${encode(value)}" }
         val fields = if (kind == "send-code") linkedMapOf(
             "email" to encodeAccountField(email), "type" to encodeAccountField("13"),
             "email_logic_type" to "0", "mix_mode" to "1",
@@ -262,6 +292,45 @@ object PicoProtocol {
             "email" to encodeAccountField(email), "ect_type" to "13",
             "code" to encodeAccountField(code.orEmpty()), "mix_mode" to "1", "email_logic_type" to "0",
         )
+        return accountForm(path, fields, config)
+    }
+
+    @JvmStatic
+    fun mobileAccountRequest(kind: String, mobile: String, code: String? = null,
+        countryCode: String = "86", config: PicoStoreConfig = PicoStoreConfig.forRegion("cn")): RequestSpec {
+        require(config.region == "cn") { "mobile verification requires the China region" }
+        require(Regex("^[1-9][0-9]{0,2}$").matches(countryCode)) { "valid country code required" }
+        require(Regex("^[0-9]{5,14}$").matches(mobile) && (countryCode + mobile).length <= 15) {
+            "valid mobile number required; pass the country code separately"
+        }
+        require(countryCode != "86" || Regex("^1[3-9][0-9]{9}$").matches(mobile)) {
+            "valid mainland China mobile number required"
+        }
+        require(kind == "send-code" || kind == "login") { "invalid account action" }
+        require(kind != "login" || Regex("^[0-9]{6}$").matches(code.orEmpty())) {
+            "six-digit SMS verification code required"
+        }
+        val fields = linkedMapOf(
+            "mobile" to encodeAccountField("+$countryCode $mobile"), "mix_mode" to "1",
+        )
+        val path: String
+        if (kind == "send-code") {
+            fields["type"] = encodeAccountField("24")
+            fields["unbind_exist"] = encodeAccountField("0")
+            fields["auto_read"] = "0"
+            path = "/passport/mobile/send_code/v1/"
+        } else {
+            fields["code"] = encodeAccountField(code.orEmpty())
+            path = "/passport/mobile/sms_login_only/"
+        }
+        return accountForm(path, fields, config)
+    }
+
+    private fun accountForm(path: String, fields: Map<String, String>, config: PicoStoreConfig): RequestSpec {
+        val query = linkedMapOf(
+            "multi_login" to "1", "account_sdk_source" to "app", "passport-sdk-version" to "30490",
+            "aid" to config.passportAid, "device_platform" to config.devicePlatform,
+        ).entries.joinToString("&") { (key, value) -> "$key=${encode(value)}" }
         return RequestSpec(
             "${config.accountHost.trimEnd('/')}$path?$query",
             mapOf("Content-Type" to "application/x-www-form-urlencoded"),

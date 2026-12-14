@@ -108,6 +108,18 @@ class PicoStoreClientTest {
             .officialUrl.contains("/us/detail/"))
     }
 
+    @Test fun chinaSmsLoginReturnsOnlyChinaScopedSessions() {
+        val client = PicoStoreClient(StoreTransport { request, _ ->
+            assertEquals("/passport/mobile/sms_login_only/", java.net.URI(request.url).path)
+            StoreResponse("""{"message":"success","data":{"user_id_str":"123"}}""",
+                mapOf("Set-Cookie" to listOf("sessionid=abc; Path=/"), "x-tt-token" to listOf("token")))
+        }, PicoStoreConfig.forRegion("cn"))
+        val auth = client.loginMobile("13800138000", "123456")
+        assertEquals("cn", auth.region)
+        assertEquals("123", auth.uid)
+        assertEquals("abc", auth.cookies["sessionid"])
+    }
+
     private fun itemResponse(status: Int, offer: Boolean = true): String = JSONObject().put("code", 0)
         .put("data", JSONObject().put("item_id", PICO_ITEM_ID).put("package_name", PICO_PACKAGE)
             .put("name", "VRChat").put("version_code", 972240).put("price", "0")

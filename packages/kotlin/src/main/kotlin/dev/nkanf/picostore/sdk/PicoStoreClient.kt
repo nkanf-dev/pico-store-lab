@@ -98,16 +98,32 @@ class PicoStoreClient(val transport: StoreTransport = HttpStoreTransport,
         accountData(transport.post(PicoProtocol.accountRequest("send-code", email, config = config), 1).body)
     }
 
-    fun login(email: String, code: String): PicoAuth {
-        val response = transport.post(PicoProtocol.accountRequest("login", email, code, config), 1)
+    fun login(email: String, code: String): PicoAuth =
+        loginResponse(transport.post(PicoProtocol.accountRequest("login", email, code, config), 1))
+
+    fun sendMobileCode(mobile: String, countryCode: String = "86") {
+        accountData(transport.post(
+            PicoProtocol.mobileAccountRequest("send-code", mobile, countryCode = countryCode, config = config), 1,
+        ).body)
+    }
+
+    fun loginMobile(mobile: String, code: String, countryCode: String = "86"): PicoAuth =
+        loginResponse(transport.post(
+            PicoProtocol.mobileAccountRequest("login", mobile, code, countryCode, config), 1,
+        ))
+
+    private fun loginResponse(response: StoreResponse): PicoAuth {
         val data = accountData(response.body)
+        require(config.region != "cn" || !data.has("sms_code_key")) {
+            "Register your account on PICO's website, then sign in again."
+        }
         val cookies = response.headerValues("Set-Cookie").mapNotNull { line ->
             line.substringBefore(';').split('=', limit = 2).takeIf { it.size == 2 }
                 ?.let { it[0] to it[1] }
         }.toMap()
         val auth = PicoAuth(
             data.optString("user_id_str").ifBlank { data.opt("user_id")?.toString() ?: "0" },
-            response.header("x-tt-token"), cookies,
+            response.header("x-tt-token"), cookies, config.region,
         )
         require(auth.token.isNotEmpty() || auth.cookies.isNotEmpty()) { "PICO login returned no usable session" }
         return auth

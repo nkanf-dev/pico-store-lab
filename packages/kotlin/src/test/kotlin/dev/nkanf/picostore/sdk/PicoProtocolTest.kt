@@ -72,4 +72,27 @@ class PicoProtocolTest {
         assertEquals("12+", item.ageRating)
         assertEquals("Google LLC", item.publisher)
     }
+    @Test fun regionAndDeviceProfilesMatchTheStoreContract() {
+        val cn = PicoStoreConfig.forRegion("cn").withDevice("A7H10")
+        val url = java.net.URL(PicoProtocol.publicItemRequest(1, config = cn).url)
+        assertEquals("appstore-cn.picoxr.com", url.host)
+        val query = url.query.split('&').associate { it.split('=', limit = 2).let { pair -> pair[0] to pair[1] } }
+        assertEquals("A7H10", query["device_name"])
+        assertEquals("8562", query["app_id"])
+        assertThrows(IllegalArgumentException::class.java) { PicoStoreConfig().withDevice("unknown") }
+        assertThrows(IllegalArgumentException::class.java) { PicoStoreConfig.forRegion("eu") }
+    }
+
+    @Test fun chinaLoginUsesMobileAndSessionsCannotCrossRegions() {
+        val cn = PicoStoreConfig.forRegion("cn")
+        val request = PicoProtocol.mobileAccountRequest("login", "13800138000", "123456", config = cn)
+        org.junit.Assert.assertTrue(request.url.startsWith("https://matrix-cn.picovr.com/passport/mobile/sms_login_only/"))
+        org.junit.Assert.assertTrue(request.url.contains("aid=305817"))
+        assertThrows(IllegalArgumentException::class.java) {
+            PicoProtocol.accountRequest("send-code", "a@b.com", config = cn)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            PicoProtocol.accountItemRequest(PicoAuth(token = "token"), config = cn)
+        }
+    }
 }
