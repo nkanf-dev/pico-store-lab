@@ -1271,7 +1271,7 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{UPDATE_TIMEOUT, update_agent};
 
     #[test]
     fn update_checks_have_a_finite_timeout() {
