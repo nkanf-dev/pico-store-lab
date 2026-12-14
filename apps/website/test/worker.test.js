@@ -357,6 +357,24 @@ test('login stores an opaque session and rejects cross-site posts', async () => 
   } finally { env.DB.close(); }
 });
 
+test('an invalid logout region is rejected without clearing the global session', async () => {
+  const env = testEnv();
+  const { stub } = upstreamStub();
+  try {
+    await withFetch(stub, async () => {
+      const cookie = await signIn(env);
+      const response = await worker.fetch(request('/api/account/logout', json({ region: 'cn-typo' }, {
+        headers: { cookie },
+      })), env);
+      assert.equal(response.status, 400);
+      assert.deepEqual(await response.json(), { error: 'invalid_region' });
+      assert.equal(response.headers.get('set-cookie'), null);
+      const session = await worker.fetch(request('/api/account/session', { headers: { cookie } }), env);
+      assert.equal((await session.json()).regions.global.authenticated, true);
+    });
+  } finally { env.DB.close(); }
+});
+
 test('China SMS rejects malformed mobile numbers before contacting PICO', async () => {
   const env = testEnv();
   try {

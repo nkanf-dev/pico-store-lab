@@ -25,7 +25,9 @@ const LIMITS = {
 // The store region is chosen per request ("global" international store or "cn"
 // mainland China store). Each region keeps its own PICO session.
 function regionFrom(value) {
-  return value === 'cn' ? 'cn' : 'global';
+  if (value == null || value === '') return 'global';
+  if (value === 'global' || value === 'cn') return value;
+  throw new DeliveryError('invalid_region', 400);
 }
 
 const DEVICE_CODES = new Set(['B3110', 'A9210', 'A8A10', 'A8110', 'A7H10']);
