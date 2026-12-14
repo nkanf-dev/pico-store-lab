@@ -11,8 +11,11 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::*;
 use gpui_kit::*;
-use pico_store_lab::{PicoStoreClient, PublicItem, SearchItem, StoreTarget};
-use serde::Deserialize;
+use pico_store_lab::{
+    HttpTransport, PicoStoreClient, PublicItem, SUPPORTED_DEVICES, SearchItem, StoreConfig,
+    StoreTarget,
+};
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 #[derive(Deserialize)]
@@ -56,6 +59,47 @@ fn update_agent() -> ureq::Agent {
         .into()
 }
 
+fn store_client(config: &StoreConfig) -> PicoStoreClient {
+    PicoStoreClient::with_config(HttpTransport, config.clone())
+}
+
+#[derive(Serialize, Deserialize)]
+struct Preferences {
+    region: String,
+    device: String,
+}
+
+fn preferences_path() -> Result<PathBuf> {
+    Ok(
+        directories::ProjectDirs::from("dev", "nkanf", "pico-store-lab")
+            .ok_or_else(|| anyhow::anyhow!("No configuration directory"))?
+            .config_dir()
+            .join("preferences.json"),
+    )
+}
+
+fn load_config() -> StoreConfig {
+    std::fs::read_to_string(preferences_path().unwrap_or_default())
+        .ok()
+        .and_then(|text| serde_json::from_str::<Preferences>(&text).ok())
+        .and_then(|prefs| {
+            StoreConfig::for_region(&prefs.region)
+                .and_then(|config| config.with_device(&prefs.device))
+                .ok()
+        })
+        .unwrap_or_default()
+}
+
+fn save_config(config: &StoreConfig) -> Result<()> {
+    let path = preferences_path()?;
+    std::fs::create_dir_all(path.parent().expect("preferences parent"))?;
+    let prefs = Preferences {
+        region: config.region.clone(),
+        device: config.device_name.clone(),
+    };
+    Ok(std::fs::write(path, serde_json::to_vec(&prefs)?)?)
+}
+
 #[derive(Clone, Copy)]
 struct Message(&'static str, &'static str);
 impl Message {
@@ -96,6 +140,7 @@ struct LocalizedReason {
 
 struct Desktop {
     chinese: bool,
+    config: StoreConfig,
     search: Entity<InputState>,
     email: Entity<InputState>,
     code: Entity<InputState>,
@@ -118,6 +163,7 @@ struct Desktop {
 impl Desktop {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let chinese = std::env::var("LANG").unwrap_or_default().starts_with("zh");
+        let config = load_config();
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("VRChat, YouTube VR…"));
         let email = cx.new(|cx| InputState::new(window, cx).placeholder("you@example.com"));
         let code = cx.new(|cx| InputState::new(window, cx));
@@ -131,24 +177,13 @@ impl Desktop {
                 this.sign_in(window, cx);
             }
         });
-        let results =
-            serde_json::from_str::<Vec<CatalogEntry>>(include_str!("../assets/catalog.json"))
-                .expect("bundled catalog")
-                .into_iter()
-                .map(|entry| SearchItem {
-                    item_id: entry.item_id,
-                    package_name: entry.package_name,
-                    name: entry.name,
-                    version_code: None,
-                    cover_url: None,
-                    price: String::new(),
-                })
-                .collect();
+        let results = Self::bundled_results();
         let no_adaptation =
             serde_json::from_str(include_str!("../../../contracts/v1/no-adaptation.json"))
                 .expect("bundled no-adaptation rules");
         let mut view = Self {
             chinese,
+            config,
             search,
             email,
             code,
@@ -167,9 +202,15 @@ impl Desktop {
             settings_open: false,
             _subscriptions: vec![subscription, login_subscription],
         };
-        view.run(
+        view.restore_account(cx);
+        view
+    }
+
+    fn restore_account(&mut self, cx: &mut Context<Self>) {
+        let region = self.config.region.clone();
+        self.run(
             Message("Opening your account…", "正在恢复登录…"),
-            credentials::load,
+            move || credentials::load(&region),
             |this, result, cx| {
                 match result {
                     Ok(account) => {
@@ -182,7 +223,44 @@ impl Desktop {
             },
             cx,
         );
-        view
+    }
+
+    fn bundled_results() -> Vec<SearchItem> {
+        serde_json::from_str::<Vec<CatalogEntry>>(include_str!("../assets/catalog.json"))
+            .expect("bundled catalog")
+            .into_iter()
+            .map(|entry| SearchItem {
+                item_id: entry.item_id,
+                package_name: entry.package_name,
+                name: entry.name,
+                version_code: None,
+                cover_url: None,
+                price: String::new(),
+            })
+            .collect()
+    }
+
+    fn change_config(&mut self, config: StoreConfig, cx: &mut Context<Self>) {
+        if self.busy || config == self.config {
+            return;
+        }
+        if save_config(&config).is_err() {
+            self.fail(Message(
+                "Could not save store preferences.",
+                "无法保存商店偏好设置。",
+            ));
+            cx.notify();
+            return;
+        }
+        self.config = config;
+        self.account = None;
+        self.results = Self::bundled_results();
+        self.selected = None;
+        self.detail = None;
+        self.downloaded = None;
+        self.next_id = None;
+        self.search_word.clear();
+        self.restore_account(cx);
     }
 
     fn text(&self, en: &'static str, zh: &'static str) -> &'static str {
@@ -235,9 +313,10 @@ impl Desktop {
         }
         let page = if more { self.next_id.unwrap_or(1) } else { 1 };
         let request_word = word.clone();
+        let config = self.config.clone();
         self.run(
             Message("Searching…", "正在搜索…"),
-            move || Ok(PicoStoreClient::default().search(&request_word, page)?),
+            move || Ok(store_client(&config).search(&request_word, page)?),
             move |this, result, _| match result {
                 Ok(results) => {
                     if !more {
@@ -276,8 +355,9 @@ impl Desktop {
         self.detail = None;
         self.downloaded = None;
         let account = self.account.clone();
+        let config = self.config.clone();
         self.run(Message("Loading app…", "正在加载应用…"), move || {
-            let client = PicoStoreClient::default();
+            let client = store_client(&config);
             Ok(match account { Some(account) => client.account_item(&target, &account.auth)?, None => client.item(&target)? })
         }, |this, result, _| match result {
             Ok(item) => { this.detail = Some(item); this.message = Message("Ready to download.", "可以开始下载了。"); }
@@ -289,19 +369,56 @@ impl Desktop {
         if self.busy {
             return;
         }
-        let email = self.email.read(cx).value().trim().to_owned();
-        if !email.contains('@') {
-            self.fail(Message(
-                "Enter your PICO account email.",
-                "请填写 PICO 账号邮箱。",
-            ));
+        let identity = self.email.read(cx).value().trim().to_owned();
+        let china = self.config.region == "cn";
+        if if china {
+            identity.len() != 11 || !identity.bytes().all(|byte| byte.is_ascii_digit())
+        } else {
+            !identity.contains('@')
+        } {
+            self.fail(if china {
+                Message(
+                    "Enter your mainland China mobile number.",
+                    "请输入中国大陆手机号。",
+                )
+            } else {
+                Message("Enter your PICO account email.", "请填写 PICO 账号邮箱。")
+            });
             cx.notify();
             return;
         }
-        self.run(Message("Sending code…", "正在发送验证码…"), move || Ok(PicoStoreClient::default().send_code(&email)?), |this, result, _| match result {
-            Ok(_) => this.message = Message("Code sent. Check your inbox, including spam.", "验证码已发送，请查收邮件，也可以查看垃圾邮件。"),
-            Err(_) => this.fail(Message("Could not send a code. Check your email and try again later. New to PICO? Register below first.", "验证码发送失败，请检查邮箱并稍后重试。还没有账号的话，请先通过下方链接注册。")),
-        }, cx);
+        let config = self.config.clone();
+        self.run(
+            Message("Sending code…", "正在发送验证码…"),
+            move || {
+                if china {
+                    store_client(&config).send_mobile_code(&identity, "86")?;
+                } else {
+                    store_client(&config).send_code(&identity)?;
+                }
+                Ok(())
+            },
+            |this, result, _| match result {
+                Ok(_) => {
+                    this.message = if this.config.region == "cn" {
+                        Message(
+                            "Code sent. Check your text messages.",
+                            "验证码已发送，请查收短信。",
+                        )
+                    } else {
+                        Message(
+                            "Code sent. Check your inbox, including spam.",
+                            "验证码已发送，请查收邮件，也可以查看垃圾邮件。",
+                        )
+                    }
+                }
+                Err(_) => this.fail(Message(
+                    "Could not send a code. Check your account details and try again later.",
+                    "验证码发送失败，请检查账号信息并稍后重试。",
+                )),
+            },
+            cx,
+        );
     }
 
     fn sign_in(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -310,18 +427,37 @@ impl Desktop {
         }
         let email = self.email.read(cx).value().trim().to_owned();
         let code = self.code.read(cx).value().trim().to_owned();
-        if !email.contains('@') || code.is_empty() {
-            self.fail(Message(
-                "Enter your email and verification code.",
-                "请填写邮箱和验证码。",
-            ));
+        let china = self.config.region == "cn";
+        if if china {
+            email.len() != 11 || !email.bytes().all(|byte| byte.is_ascii_digit())
+        } else {
+            !email.contains('@')
+        } || code.is_empty()
+        {
+            self.fail(if china {
+                Message(
+                    "Enter your mobile number and SMS code.",
+                    "请填写手机号和短信验证码。",
+                )
+            } else {
+                Message(
+                    "Enter your email and verification code.",
+                    "请填写邮箱和验证码。",
+                )
+            });
             cx.notify();
             return;
         }
         self.code
             .update(cx, |state, cx| state.set_value("", window, cx));
+        let config = self.config.clone();
         self.run(Message("Signing in…", "正在登录…"), move || {
-            let auth = PicoStoreClient::default().login(&email, &code)?;
+            let client = store_client(&config);
+            let auth = if china {
+                client.login_mobile(&email, &code, "86")?
+            } else {
+                client.login(&email, &code)?
+            };
             let account = Account { email, auth };
             credentials::save(&account)?;
             Ok(account)
@@ -339,9 +475,10 @@ impl Desktop {
         if self.busy {
             return;
         }
+        let region = self.config.region.clone();
         self.run(
             Message("Signing out…", "正在退出登录…"),
-            credentials::clear,
+            move || credentials::clear(&region),
             |this, result, cx| match result {
                 Ok(()) => {
                     this.account = None;
@@ -368,6 +505,7 @@ impl Desktop {
         let (Some(target), Some(account)) = (self.selected.clone(), self.account.clone()) else {
             return;
         };
+        let config = self.config.clone();
         let directory = directories::UserDirs::new()
             .and_then(|dirs| dirs.download_dir().map(PathBuf::from))
             .unwrap_or_else(|| PathBuf::from("."));
@@ -383,7 +521,7 @@ impl Desktop {
                 match selection {
                     Ok(Ok(Some(path))) => this.run(
                         Message("Downloading… Keep this window open until it finishes.", "正在下载… 请保持窗口打开，直到下载完成。"),
-                        move || { PicoStoreClient::default().download(&target, &account.auth, &path)?; Ok(path) },
+                        move || { store_client(&config).download(&target, &account.auth, &path)?; Ok(path) },
                         |this, result, _| match result {
                             Ok(path) => { this.downloaded = Some(path); this.message = Message("Download complete.", "下载完成。"); }
                             Err(_) => this.fail(Message("Download failed. Check your connection, account access, and available disk space, then try again. Choose a new filename if the file already exists.", "下载失败。请检查网络、账号是否拥有此应用以及剩余磁盘空间后重试；如果文件已存在，请换一个文件名。")),
@@ -401,7 +539,8 @@ impl Desktop {
         self.run(
             Message("Checking for updates…", "正在检查更新…"),
             || {
-                let mut response = update_agent().get(&ProjectLinks::load().latest_release_api())
+                let mut response = update_agent()
+                    .get(&ProjectLinks::load().latest_release_api())
                     .header("User-Agent", "pico-store-desktop")
                     .call()?;
                 let release: serde_json::Value =
@@ -461,31 +600,38 @@ impl Desktop {
                         .on_click(cx.listener(|this, _, _, cx| this.sign_out(cx))),
                 );
         } else {
-            panel =
-                panel
-                    .child(div().text_sm().child(
-                        self.text("PICO international account email", "PICO 国际区账号邮箱"),
-                    ))
-                    .child(Input::new(&self.email).disabled(self.busy))
-                    .child(
-                        Button::new("send-code")
-                            .label(self.text("Send code", "发送验证码"))
-                            .disabled(self.busy)
-                            .on_click(cx.listener(|this, _, _, cx| this.send_code(cx))),
+            let china = self.config.region == "cn";
+            panel = panel
+                .child(div().text_sm().child(if china {
+                    self.text(
+                        "PICO China account mobile (+86)",
+                        "PICO 国区账号手机号（+86）",
                     )
-                    .child(
-                        div()
-                            .text_sm()
-                            .child(self.text("Email verification code", "邮箱验证码")),
-                    )
-                    .child(Input::new(&self.code).disabled(self.busy))
-                    .child(
-                        Button::new("sign-in")
-                            .primary()
-                            .label(self.text("Sign in", "登录"))
-                            .disabled(self.busy)
-                            .on_click(cx.listener(|this, _, window, cx| this.sign_in(window, cx))),
-                    )
+                } else {
+                    self.text("PICO international account email", "PICO 国际区账号邮箱")
+                }))
+                .child(Input::new(&self.email).disabled(self.busy))
+                .child(
+                    Button::new("send-code")
+                        .label(self.text("Send code", "发送验证码"))
+                        .disabled(self.busy)
+                        .on_click(cx.listener(|this, _, _, cx| this.send_code(cx))),
+                )
+                .child(div().text_sm().child(if china {
+                    self.text("SMS verification code", "短信验证码")
+                } else {
+                    self.text("Email verification code", "邮箱验证码")
+                }))
+                .child(Input::new(&self.code).disabled(self.busy))
+                .child(
+                    Button::new("sign-in")
+                        .primary()
+                        .label(self.text("Sign in", "登录"))
+                        .disabled(self.busy)
+                        .on_click(cx.listener(|this, _, window, cx| this.sign_in(window, cx))),
+                );
+            if !china {
+                panel = panel
                     .child(div().text_sm().text_color(rgb(MUTED)).child(self.text(
                         "New to PICO? Create an international account, then come back to sign in.",
                         "还没有 PICO 国际区账号？先去注册，再回到这里登录。",
@@ -497,6 +643,7 @@ impl Desktop {
                                 cx.open_url(&ProjectLinks::load().pico_registration_url)
                             }),
                     );
+            }
         }
         panel.into_any_element()
     }
@@ -544,6 +691,13 @@ impl Desktop {
     }
 
     fn settings_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        let device_name = match self.config.device_name.as_str() {
+            "B3110" => "PICO Space Pro",
+            "A9210" => "PICO 4 Ultra",
+            "A8A10" => "PICO 4 Pro",
+            "A8110" => "PICO 4",
+            _ => "PICO Neo3",
+        };
         div()
             .flex()
             .flex_col()
@@ -563,11 +717,10 @@ impl Desktop {
                     .font_weight(FontWeight::BOLD)
                     .child(self.text("Settings", "设置")),
             )
-            .child(
-                div()
-                    .text_color(rgb(MUTED))
-                    .child(self.text("Configure local display preferences.", "配置本地显示偏好。")),
-            )
+            .child(div().text_color(rgb(MUTED)).child(self.text(
+                "Configure store region, device, and local display preferences.",
+                "配置商店区域、机型和本地显示偏好。",
+            )))
             .child(
                 div()
                     .flex()
@@ -589,6 +742,86 @@ impl Desktop {
                                     "en"
                                 });
                                 cx.notify();
+                            })),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(self.text("Store region", "商店区域")),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .child(
+                                Button::new("region-global")
+                                    .label(if self.config.region == "global" {
+                                        "Global ✓"
+                                    } else {
+                                        "Global"
+                                    })
+                                    .disabled(self.busy)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        let config = StoreConfig::for_region("global")
+                                            .and_then(|config| {
+                                                config.with_device(&this.config.device_name)
+                                            })
+                                            .expect("valid global store config");
+                                        this.change_config(config, cx);
+                                    })),
+                            )
+                            .child(
+                                Button::new("region-cn")
+                                    .label(if self.config.region == "cn" {
+                                        "中国区 ✓"
+                                    } else {
+                                        "中国区"
+                                    })
+                                    .disabled(self.busy)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        let config = StoreConfig::for_region("cn")
+                                            .and_then(|config| {
+                                                config.with_device(&this.config.device_name)
+                                            })
+                                            .expect("valid China store config");
+                                        this.change_config(config, cx);
+                                    })),
+                            ),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(self.text("Device", "机型")),
+                    )
+                    .child(
+                        Button::new("settings-device")
+                            .label(format!("{device_name} ({})", self.config.device_name))
+                            .disabled(self.busy)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                let index = SUPPORTED_DEVICES
+                                    .iter()
+                                    .position(|device| *device == this.config.device_name)
+                                    .unwrap_or(0);
+                                let device =
+                                    SUPPORTED_DEVICES[(index + 1) % SUPPORTED_DEVICES.len()];
+                                let config = this
+                                    .config
+                                    .clone()
+                                    .with_device(device)
+                                    .expect("supported device");
+                                this.change_config(config, cx);
                             })),
                     ),
             )
@@ -1042,6 +1275,9 @@ mod tests {
 
     #[test]
     fn update_checks_have_a_finite_timeout() {
-        assert_eq!(update_agent().config().timeouts().global, Some(UPDATE_TIMEOUT));
+        assert_eq!(
+            update_agent().config().timeouts().global,
+            Some(UPDATE_TIMEOUT)
+        );
     }
 }
