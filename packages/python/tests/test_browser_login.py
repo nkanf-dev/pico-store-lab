@@ -24,6 +24,7 @@ from pico_store_lab.browser_login import (
     LoginTimeout,
     _browser_command,
     _Cdp,
+    _close_browser,
     _domain_ok,
     _windows_browser_candidates,
     capture_login,
@@ -383,6 +384,37 @@ class CaptureLoginTests(unittest.TestCase):
         self.assertEqual(auth.region, "cn")
         self.assertEqual(auth.cookies["sessionid"], "sess")
         self.assertEqual(auth.cookies["sid_guard"], "guard")
+
+
+class BrowserCleanupTests(unittest.TestCase):
+    """A browser that ignores termination is still killed and cleanup continues."""
+
+    def test_terminate_timeout_falls_through_to_kill(self) -> None:
+        class _StuckProcess:
+            def __init__(self) -> None:
+                self.return_code: int | None = None
+                self.calls: list[str] = []
+
+            def poll(self) -> int | None:
+                return self.return_code
+
+            def terminate(self) -> None:
+                self.calls.append("terminate")
+
+            def wait(self, timeout: float) -> None:
+                self.calls.append("wait")
+                raise subprocess.TimeoutExpired("browser", timeout)
+
+            def kill(self) -> None:
+                self.calls.append("kill")
+                self.return_code = -9
+
+        process = _StuckProcess()
+        with unittest.mock.patch(
+            "pico_store_lab.browser_login._http_json", side_effect=OSError("no CDP")
+        ):
+            _close_browser(12345, process)  # type: ignore[arg-type]
+        self.assertEqual(process.calls, ["terminate", "wait", "kill"])
 
 
 class CdpTimeoutTests(unittest.TestCase):

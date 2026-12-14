@@ -511,7 +511,10 @@ def _close_browser(port: int, process: subprocess.Popen[bytes]) -> None:
             ws.close()
     if process.poll() is None:
         process.terminate()
-        process.wait(timeout=5)
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
     if process.poll() is None:
         process.kill()
 
