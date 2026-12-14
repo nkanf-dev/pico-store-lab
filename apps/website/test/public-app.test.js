@@ -4,6 +4,8 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 const source = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+const searchSource = readFileSync(new URL('../public/search.js', import.meta.url), 'utf8')
+  .replace("import { isFreePrice, isPaidPrice } from '/pico.js';", '');
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 const items = [
   { itemId: '111', packageName: 'com.example.a', name: 'App A' },
@@ -26,6 +28,7 @@ function element() {
     },
     addEventListener(name, handler) { this.events[name] = handler; },
     setAttribute(name, value) { this.attrs[name] = value; },
+    getAttribute(name) { return this.attrs[name]; },
     removeAttribute(name) { delete this.attrs[name]; },
     append(...children) { this.children.push(...children); },
     replaceChildren(...children) { this.children = children; }, focus() {}, scrollIntoView() {}, click() {},
@@ -89,6 +92,57 @@ async function browser(override = () => undefined, href = 'https://example.test/
     login: () => elements.get('account-form').events.submit({ preventDefault() {} }),
   };
 }
+
+async function searchPage(fetchImpl) {
+  const ids = ['search-form', 'search-word', 'search-status', 'search-results', 'search-count'];
+  const elements = new Map(ids.map(id => [id, element()]));
+  const location = { href: 'https://example.test/search/', search: '' };
+  vm.runInNewContext(searchSource, {
+    URL, URLSearchParams, Intl, location,
+    history: { replaceState(_state, _unused, url) {
+      location.href = String(url);
+      location.search = new URL(location.href).search;
+    } },
+    localStorage: { getItem: () => null, setItem() {} },
+    window: {},
+    document: {
+      documentElement: { lang: 'en' },
+      getElementById: id => elements.get(id),
+      createElement: () => element(),
+    },
+    fetch: fetchImpl,
+  });
+  await flush();
+  return {
+    get: id => elements.get(id),
+    submit() { elements.get('search-form').events.submit({ preventDefault() {} }); },
+    resultIds: () => elements.get('search-results').children.slice(1)
+      .map(row => new URL(row.href, 'https://example.test').searchParams.get('itemId')),
+  };
+}
+
+test('a stale search response cannot overwrite a newer query', async () => {
+  const oldResponse = deferred();
+  const newResponse = deferred();
+  const page = await searchPage(path => {
+    const word = new URL(path, 'https://example.test').searchParams.get('q');
+    return word === 'old' ? oldResponse.promise : newResponse.promise;
+  });
+  const item = id => ({ itemId: id, packageName: `com.example.${id}`, name: id, price: '0' });
+  page.get('search-word').value = 'old';
+  page.submit();
+  await flush();
+  page.get('search-word').value = 'new';
+  page.submit();
+  await flush();
+  newResponse.resolve(Response.json({ items: [item('new')] }));
+  await flush();
+  assert.deepEqual(page.resultIds(), ['new']);
+  oldResponse.resolve(Response.json({ items: [item('old')] }));
+  await flush();
+  assert.deepEqual(page.resultIds(), ['new']);
+  assert.equal(page.get('search-count').textContent, '1');
+});
 
 test('switching languages preserves the signed-in account and works after reload', async () => {
   const page = await browser();

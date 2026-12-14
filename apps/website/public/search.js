@@ -54,6 +54,7 @@ if (!['all', 'free', 'paid'].includes(priceFilter)) priceFilter = 'all';
 let categoryFilter = 'all';
 let sortMode = 'comprehensive';
 let searchItems = [];
+let searchToken = 0;
 
 let catalog = [];
 try { catalog = JSON.parse($('catalog-data')?.textContent || '[]'); } catch { catalog = []; }
@@ -286,6 +287,7 @@ function applyFilters() {
 }
 
 async function search() {
+  const token = ++searchToken;
   const word = $('search-word').value.trim();
   if (!word) return;
   $('search-status').textContent = t('searching');
@@ -298,10 +300,12 @@ async function search() {
     const response = await fetch(`/api/search?region=${region}&device=${device}&q=${encodeURIComponent(word)}&lang=${locale === 'zh-CN' ? 'zh' : 'en'}`);
     if (!response.ok) throw new Error('search unavailable');
     const payload = await response.json();
+    if (token !== searchToken) return;
     searchItems = Array.isArray(payload.items) ? payload.items : [];
     renderFilters();
     applyFilters();
   } catch {
+    if (token !== searchToken) return;
     searchItems = [];
     $('search-results').replaceChildren();
     if ($('search-count')) $('search-count').textContent = '0';
@@ -339,6 +343,7 @@ for (const [id, value] of [['region-global', 'global'], ['region-cn', 'cn']]) {
     renderRegion();
     syncLocation();
     categoryFilter = 'all';
+    searchToken += 1;
     searchItems = [];
     renderFilters();
     if ($('search-word').value.trim()) search();
