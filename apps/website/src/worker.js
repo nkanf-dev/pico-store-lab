@@ -129,13 +129,6 @@ function matchesText(item, terms) {
   return terms.every(term => haystack.includes(term));
 }
 
-function matchesPrice(item, price) {
-  if (!price || price === 'all') return true;
-  const value = Number(item.price);
-  const free = !Number.isFinite(value) || value === 0;
-  return price === 'free' ? free : !free;
-}
-
 async function fetchSectionPageItems(sectionId, region, language, deviceName, fetchImpl = fetch) {
   const options = { ...storeOptions(region, language), deviceName };
   const items = [];
@@ -813,7 +806,8 @@ export default {
           }
           items = matches;
         }
-        items = items.filter(item => matchesCategory(item, category)).filter(item => matchesPrice(item, price));
+        items = items.filter(item => matchesCategory(item, category));
+        if (price !== 'all') items = filterSearchItems(items, price);
         const sorted = sortAppList(items, sort, region, order);
         const total = sorted.length;
         const pageTotal = paginate ? Math.max(1, Math.ceil(total / pageSize)) : 1;

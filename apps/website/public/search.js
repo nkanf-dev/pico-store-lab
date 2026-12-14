@@ -1,3 +1,5 @@
+import { isFreePrice, isPaidPrice } from '/pico.js';
+
 const $ = id => document.getElementById(id);
 
 const copy = {
@@ -163,9 +165,7 @@ function renderFilters() {
 
 function priceMatches(item) {
   if (priceFilter === 'all') return true;
-  const price = numberValue(item.price);
-  const free = price === null || price === 0;
-  return priceFilter === 'free' ? free : !free;
+  return priceFilter === 'free' ? isFreePrice(item.price) : isPaidPrice(item.price);
 }
 
 function sortedResults(items) {

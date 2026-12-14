@@ -158,7 +158,14 @@ test('standalone search, catalog and detail pages render their own controls', ()
     const favoritesHtml = readFileSync(new URL(`${prefix}favorites/index.html`, dist), 'utf8');
     const guideHtml = readFileSync(new URL(`${prefix}guides/install-global-apps/index.html`, dist), 'utf8');
     const allAppsScript = readFileSync(new URL('all-apps.js', dist), 'utf8');
+    const searchScript = readFileSync(new URL('search.js', dist), 'utf8');
+    const favoritesScript = readFileSync(new URL('favorites.js', dist), 'utf8');
+    const sharedPico = readFileSync(new URL('pico.js', dist), 'utf8');
     const detailHtml = readFileSync(new URL(`${prefix}app/index.html`, dist), 'utf8');
+    assert.match(searchScript, /import \{ isFreePrice, isPaidPrice \} from '\/pico\.js'/);
+    assert.match(favoritesScript, /import \{ isFreePrice, isPaidPrice \} from '\/pico\.js'/);
+    assert.match(sharedPico, /export function isFreePrice/);
+    assert.match(sharedPico, /export function isPaidPrice/);
     assert.match(searchHtml, /id="search-form"/);
     assert.match(searchHtml, /href="[^"]*\/all-apps\/"/);
     assert.match(searchHtml, /id="device-select"/);
@@ -1152,6 +1159,9 @@ function searchStub() {
           { item_id: '7000000000000000001', package_name: 'com.example.free', name: 'Free App', version_code: 1, price: '0', cover: { square: '' }, score: 4.8, detail: { app_genres: '工具', app_update_time: 1700000000 } },
           { item_id: '7000000000000000002', package_name: 'com.example.paid', name: 'Paid App', version_code: 2, price: '68.00', cover: { square: '' } },
           { item_id: '7000000000000000003', package_name: 'com.example.alsofree', name: 'Also Free', version_code: 1, price: '0.00', cover: { square: '' } },
+          { item_id: '7000000000000000004', package_name: 'com.example.unknown', name: 'Unknown Price', version_code: 1, price: '', cover: { square: '' } },
+          { item_id: '7000000000000000005', package_name: 'com.example.invalid', name: 'Invalid Price', version_code: 1, price: 'unknown', cover: { square: '' } },
+          { item_id: '7000000000000000006', package_name: 'com.example.negative', name: 'Negative Price', version_code: 1, price: '-1', cover: { square: '' } },
         ],
       }],
     },
@@ -1169,7 +1179,8 @@ test('search returns every app without a price filter', async () => {
       assert.equal(response.status, 200);
       const body = await response.json();
       assert.deepEqual(body.items.map(item => item.packageName),
-        ['com.example.free', 'com.example.paid', 'com.example.alsofree']);
+        ['com.example.free', 'com.example.paid', 'com.example.alsofree',
+          'com.example.unknown', 'com.example.invalid', 'com.example.negative']);
     });
   } finally { env.DB.close(); }
 });

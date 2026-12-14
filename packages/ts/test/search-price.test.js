@@ -17,6 +17,8 @@ const items = [
   item('3', '68'),
   item('4', '12.50'),
   item('5', ''),
+  item('6', 'unknown'),
+  item('7', '-1'),
 ];
 
 test('isFreePrice only matches zero amounts with optional whitespace', () => {
@@ -24,6 +26,8 @@ test('isFreePrice only matches zero amounts with optional whitespace', () => {
   assert.equal(isFreePrice(' 0.00 '), true);
   assert.equal(isFreePrice('68'), false);
   assert.equal(isFreePrice(''), false);
+  assert.equal(isFreePrice('unknown'), false);
+  assert.equal(isFreePrice('-1'), false);
 });
 
 test('isPaidPrice only matches positive numeric amounts', () => {
@@ -32,6 +36,8 @@ test('isPaidPrice only matches positive numeric amounts', () => {
   assert.equal(isPaidPrice('0'), false);
   assert.equal(isPaidPrice('0.00'), false);
   assert.equal(isPaidPrice(''), false);
+  assert.equal(isPaidPrice('unknown'), false);
+  assert.equal(isPaidPrice('-1'), false);
 });
 
 test('validatePriceFilter accepts free/paid and rejects anything else', () => {

@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { apps, guide, signInGuide, adaptationTechGuide, about } from '../content/pages.mjs';
 import { githubOwner, repositoryUrl, releasesUrl, releaseDownloadUrl, ownerUrl, websiteOrigin, playerGuideUrl, registerUrl } from '../content/project-links.mjs';
@@ -400,6 +400,7 @@ async function page({ path, lang, title, description, body, app, interactive = f
 await rm(output, { recursive:true, force:true });
 await mkdir(output, { recursive:true });
 await cp(source, output, { recursive:true });
+await copyFile(new URL('../../../packages/ts/dist/pico.js', import.meta.url), new URL('pico.js', output));
 
 for (const lang of ['zh', 'en']) {
   const zh = lang === 'zh';
