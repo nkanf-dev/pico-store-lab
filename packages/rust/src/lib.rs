@@ -16,6 +16,7 @@ pub const STORE_HOST: &str = "https://appstore-us.picoxr.com";
 pub const ACCOUNT_HOST: &str = "https://matrix-us.picovr.com";
 pub const OFFICIAL_STORE_URL: &str =
     "https://store-global.picoxr.com/jp/detail/1/7288745304105664518";
+pub const SUPPORTED_DEVICES: [&str; 5] = ["B3110", "A9210", "A8A10", "A8110", "A7H10"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoreConfig {
@@ -31,6 +32,37 @@ pub struct StoreConfig {
     pub zone: String,
     pub passport_aid: String,
     pub device_platform: String,
+    pub region: String,
+}
+
+impl StoreConfig {
+    pub fn for_region(region: &str) -> Result<Self, SdkError> {
+        match region {
+            "global" => Ok(Self::default()),
+            "cn" => Ok(Self {
+                store_host: "https://appstore-cn.picoxr.com".into(),
+                account_host: "https://matrix-cn.picovr.com".into(),
+                web_store_host: "https://store.picoxr.com".into(),
+                web_region: "cn".into(),
+                manifest_version_code: "401000505".into(),
+                device_name: "B3110".into(),
+                app_id: "8562".into(),
+                language: "zh".into(),
+                passport_aid: "305817".into(),
+                region: "cn".into(),
+                ..Self::default()
+            }),
+            _ => Err(SdkError("region must be global or cn".into())),
+        }
+    }
+
+    pub fn with_device(mut self, device: &str) -> Result<Self, SdkError> {
+        if !SUPPORTED_DEVICES.contains(&device) {
+            return Err(SdkError("unsupported PICO device".into()));
+        }
+        self.device_name = device.into();
+        Ok(self)
+    }
 }
 
 impl Default for StoreConfig {
@@ -48,6 +80,7 @@ impl Default for StoreConfig {
             zone: "Asia/Shanghai".into(),
             passport_aid: "308733".into(),
             device_platform: "android".into(),
+            region: "global".into(),
         }
     }
 }
@@ -106,11 +139,28 @@ pub struct RequestSpec {
     pub body: String,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PicoAuth {
     pub uid: String,
     pub x_tt_token: String,
     pub cookies: BTreeMap<String, String>,
+    #[serde(default = "default_region")]
+    pub region: String,
+}
+
+fn default_region() -> String {
+    "global".into()
+}
+
+impl Default for PicoAuth {
+    fn default() -> Self {
+        Self {
+            uid: String::new(),
+            x_tt_token: String::new(),
+            cookies: BTreeMap::new(),
+            region: default_region(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -278,6 +328,11 @@ fn auth_headers(
 ) -> Result<BTreeMap<String, String>, SdkError> {
     if auth.x_tt_token.is_empty() && auth.cookies.is_empty() {
         return Err(SdkError("authenticated PICO session required".into()));
+    }
+    if auth.region != config.region {
+        return Err(SdkError(
+            "session region does not match the selected store region".into(),
+        ));
     }
     let mut headers = BTreeMap::from([
         ("Content-Type".into(), "application/json".into()),
@@ -540,6 +595,11 @@ pub fn make_account_request_with_config(
     code: Option<&str>,
     config: &StoreConfig,
 ) -> Result<RequestSpec, SdkError> {
+    if config.region != "global" {
+        return Err(SdkError(
+            "use mobile verification for the China region".into(),
+        ));
+    }
     let valid_email = email.split_once('@').is_some_and(|(local, domain)| {
         !local.is_empty()
             && !local.contains('@')
@@ -554,20 +614,7 @@ pub fn make_account_request_with_config(
     if kind != "send-code" && kind != "login" || kind == "login" && code.unwrap_or("").is_empty() {
         return Err(SdkError("invalid account action or missing code".into()));
     }
-    let path = if kind == "send-code" {
-        "/passport/email/send_code/"
-    } else {
-        "/passport/app/email/code_login/"
-    };
-    let mut url = Url::parse(&config.account_host).expect("valid account URL");
-    url.set_path(path);
-    url.query_pairs_mut()
-        .append_pair("multi_login", "1")
-        .append_pair("account_sdk_source", "app")
-        .append_pair("passport-sdk-version", "30490")
-        .append_pair("aid", &config.passport_aid)
-        .append_pair("device_platform", &config.device_platform);
-    let fields: Vec<(&str, String)> = if kind == "send-code" {
+    let fields = if kind == "send-code" {
         vec![
             ("email", encode_account_field(email)),
             ("type", encode_account_field("13")),
@@ -583,9 +630,87 @@ pub fn make_account_request_with_config(
             ("email_logic_type", "0".into()),
         ]
     };
+    Ok(account_form(
+        if kind == "send-code" {
+            "/passport/email/send_code/"
+        } else {
+            "/passport/app/email/code_login/"
+        },
+        fields,
+        config,
+    ))
+}
+
+pub fn make_mobile_account_request(
+    kind: &str,
+    mobile: &str,
+    code: Option<&str>,
+    country_code: &str,
+    config: &StoreConfig,
+) -> Result<RequestSpec, SdkError> {
+    if config.region != "cn" {
+        return Err(SdkError(
+            "mobile verification requires the China region".into(),
+        ));
+    }
+    let valid_country = !country_code.is_empty()
+        && country_code.len() <= 3
+        && country_code.bytes().all(|b| b.is_ascii_digit())
+        && !country_code.starts_with('0');
+    let valid_mobile =
+        (5..=14).contains(&mobile.len()) && mobile.bytes().all(|b| b.is_ascii_digit());
+    let valid_cn_mobile = country_code != "86"
+        || mobile.len() == 11
+            && mobile.starts_with('1')
+            && mobile.as_bytes()[1].is_ascii_digit()
+            && mobile.as_bytes()[1] >= b'3';
+    if !valid_country || !valid_mobile || country_code.len() + mobile.len() > 15 || !valid_cn_mobile
+    {
+        return Err(SdkError(
+            "valid mobile number and country code required".into(),
+        ));
+    }
+    if kind != "send-code" && kind != "login" {
+        return Err(SdkError("invalid account action".into()));
+    }
+    if kind == "login"
+        && !code.is_some_and(|value| value.len() == 6 && value.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return Err(SdkError("six-digit SMS verification code required".into()));
+    }
+    let mut fields = vec![
+        (
+            "mobile",
+            encode_account_field(&format!("+{country_code} {mobile}")),
+        ),
+        ("mix_mode", "1".into()),
+    ];
+    let path = if kind == "send-code" {
+        fields.extend([
+            ("type", encode_account_field("24")),
+            ("unbind_exist", encode_account_field("0")),
+            ("auto_read", "0".into()),
+        ]);
+        "/passport/mobile/send_code/v1/"
+    } else {
+        fields.push(("code", encode_account_field(code.unwrap_or_default())));
+        "/passport/mobile/sms_login_only/"
+    };
+    Ok(account_form(path, fields, config))
+}
+
+fn account_form(path: &str, fields: Vec<(&str, String)>, config: &StoreConfig) -> RequestSpec {
+    let mut url = Url::parse(&config.account_host).expect("valid account URL");
+    url.set_path(path);
+    url.query_pairs_mut()
+        .append_pair("multi_login", "1")
+        .append_pair("account_sdk_source", "app")
+        .append_pair("passport-sdk-version", "30490")
+        .append_pair("aid", &config.passport_aid)
+        .append_pair("device_platform", &config.device_platform);
     let mut encoded = url::form_urlencoded::Serializer::new(String::new());
     encoded.extend_pairs(fields);
-    Ok(RequestSpec {
+    RequestSpec {
         url: url.into(),
         method: "POST",
         headers: BTreeMap::from([(
@@ -593,7 +718,7 @@ pub fn make_account_request_with_config(
             "application/x-www-form-urlencoded".into(),
         )]),
         body: encoded.finish(),
-    })
+    }
 }
 
 pub fn make_download_info_request(auth: &PicoAuth) -> Result<RequestSpec, SdkError> {
@@ -708,6 +833,39 @@ mod tests {
             mirror_decision(&item.price, download.size, &MirrorPolicy::default()).unwrap(),
             MirrorReason::Eligible
         );
+    }
+
+    #[test]
+    fn region_and_device_profiles_match_the_store_contract() {
+        let cn = StoreConfig::for_region("cn").unwrap();
+        assert_eq!(cn.store_host, "https://appstore-cn.picoxr.com");
+        assert_eq!(cn.device_name, "B3110");
+        let neo3 = cn.with_device("A7H10").unwrap();
+        let request = make_public_item_request_with_config(&StoreTarget::default(), 1, &neo3);
+        assert!(request.url.contains("appstore-cn.picoxr.com"));
+        assert!(request.url.contains("device_name=A7H10"));
+        assert!(StoreConfig::default().with_device("unknown").is_err());
+        assert!(StoreConfig::for_region("eu").is_err());
+    }
+
+    #[test]
+    fn china_login_uses_mobile_and_sessions_cannot_cross_regions() {
+        let cn = StoreConfig::for_region("cn").unwrap();
+        let request =
+            make_mobile_account_request("login", "13800138000", Some("123456"), "86", &cn).unwrap();
+        assert!(
+            request
+                .url
+                .starts_with("https://matrix-cn.picovr.com/passport/mobile/sms_login_only/")
+        );
+        assert!(request.url.contains("aid=305817"));
+        assert!(make_account_request_with_config("send-code", "a@b.com", None, &cn).is_err());
+        let auth = PicoAuth {
+            uid: "1".into(),
+            x_tt_token: "token".into(),
+            ..PicoAuth::default()
+        };
+        assert!(make_account_item_request(&auth, &StoreTarget::default(), &cn).is_err());
     }
 
     #[test]

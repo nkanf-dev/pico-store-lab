@@ -4,8 +4,9 @@ use crate::{
     DownloadInfo, PicoAuth, PublicItem, RequestSpec, SdkError, SearchResults, StoreConfig,
     StoreTarget, make_account_item_request, make_account_request_with_config,
     make_download_info_request_with_config, make_free_acquisition_request,
-    make_public_item_request_with_config, make_search_request_with_config, parse_download_info_for,
-    parse_free_acquisition, parse_public_item_with_config, parse_search_results,
+    make_mobile_account_request, make_public_item_request_with_config,
+    make_search_request_with_config, parse_download_info_for, parse_free_acquisition,
+    parse_public_item_with_config, parse_search_results,
 };
 use md5::{Digest, Md5};
 use serde_json::Value;
@@ -203,8 +204,34 @@ impl<T: Transport> PicoStoreClient<T> {
 
     pub fn login(&self, email: &str, code: &str) -> Result<PicoAuth, SdkError> {
         let spec = make_account_request_with_config("login", email, Some(code), &self.config)?;
-        let response = self.transport.post(&spec, 1)?;
+        self.login_response(self.transport.post(&spec, 1)?)
+    }
+
+    pub fn send_mobile_code(&self, mobile: &str, country_code: &str) -> Result<(), SdkError> {
+        let spec =
+            make_mobile_account_request("send-code", mobile, None, country_code, &self.config)?;
+        account_data(&self.transport.post(&spec, 1)?.body)?;
+        Ok(())
+    }
+
+    pub fn login_mobile(
+        &self,
+        mobile: &str,
+        code: &str,
+        country_code: &str,
+    ) -> Result<PicoAuth, SdkError> {
+        let spec =
+            make_mobile_account_request("login", mobile, Some(code), country_code, &self.config)?;
+        self.login_response(self.transport.post(&spec, 1)?)
+    }
+
+    fn login_response(&self, response: StoreResponse) -> Result<PicoAuth, SdkError> {
         let data = account_data(&response.body)?;
+        if self.config.region == "cn" && data["sms_code_key"].is_string() {
+            return Err(SdkError(
+                "Register your account on PICO's website, then sign in again.".into(),
+            ));
+        }
         let uid = data["user_id_str"]
             .as_str()
             .map(str::to_string)
@@ -214,6 +241,7 @@ impl<T: Transport> PicoStoreClient<T> {
             uid,
             x_tt_token: response.token,
             cookies: response.cookies,
+            region: self.config.region.clone(),
         };
         if auth.x_tt_token.is_empty() && auth.cookies.is_empty() {
             return Err(SdkError("PICO login returned no usable session".into()));
@@ -762,7 +790,7 @@ mod tests {
                     .into()
             } else if request.url.contains("send_code") {
                 r#"{"message":"success"}"#.into()
-            } else if request.url.contains("code_login") {
+            } else if request.url.contains("code_login") || request.url.contains("sms_login_only") {
                 r#"{"message":"success","data":{"user_id_str":"123"}}"#.into()
             } else {
                 serde_json::from_str::<Value>(include_str!("../../../contracts/v1/fixtures.json"))
@@ -793,6 +821,16 @@ mod tests {
             client.download_info(&target, &auth).unwrap().size,
             333887069
         );
+    }
+
+    #[test]
+    fn china_sms_login_returns_china_scoped_session() {
+        let client =
+            PicoStoreClient::with_config(FixtureTransport, StoreConfig::for_region("cn").unwrap());
+        let auth = client.login_mobile("13800138000", "123456", "86").unwrap();
+        assert_eq!(auth.region, "cn");
+        assert_eq!(auth.uid, "123");
+        assert_eq!(auth.cookies["sessionid"], "abc");
     }
 
     struct EntitlementTransport {
@@ -856,6 +894,7 @@ mod tests {
             uid: "123".into(),
             x_tt_token: "token".into(),
             cookies: BTreeMap::new(),
+            region: "global".into(),
         };
         let item = client.ensure_entitlement(&target, &auth).unwrap();
         assert!(item.official_url.contains("/us/detail/"));
@@ -886,6 +925,7 @@ mod tests {
             uid: "123".into(),
             x_tt_token: "token".into(),
             cookies: BTreeMap::new(),
+            region: "global".into(),
         };
         assert_eq!(
             client
