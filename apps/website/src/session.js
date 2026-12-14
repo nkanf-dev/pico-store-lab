@@ -123,22 +123,34 @@ export async function createSession(db, key, { region = 'global', label = '', au
 
 // Store one region's sign-in under an existing visitor cookie, so the
 // international and China sessions coexist like the native keychain slots.
+function changed(result) {
+  return Number(result.meta?.changes ?? result.changes ?? 0) > 0;
+}
+
 export async function saveRegionSession(db, key, { token, region, label = '', auth, now = new Date() }) {
   if (!token || !REGIONS.includes(region)) return null;
-  const row = await db.prepare('SELECT * FROM sessions WHERE token_hash = ?').bind(await hashToken(token)).first();
-  if (!row || row.expires_at <= now.toISOString()) return null;
-  let vault;
-  try {
-    vault = normalizeVault(await openCredentials(key, row.credentials));
-  } catch {
-    await deleteSession(db, token);
-    return null;
+  const hash = await hashToken(token);
+  while (true) {
+    const row = await db.prepare('SELECT * FROM sessions WHERE token_hash = ?').bind(hash).first();
+    if (!row || row.expires_at <= now.toISOString()) return null;
+    let vault;
+    try {
+      vault = normalizeVault(await openCredentials(key, row.credentials));
+    } catch {
+      const result = await db.prepare('DELETE FROM sessions WHERE token_hash = ? AND credentials = ?')
+        .bind(hash, row.credentials).run();
+      if (changed(result)) return null;
+      continue;
+    }
+    vault[region] = { label, auth };
+    const expiresAt = new Date(now.getTime() + SESSION_TTL_SECONDS * 1000).toISOString();
+    const result = await db.prepare(`
+      UPDATE sessions SET email = ?, credentials = ?, last_used_at = ?, expires_at = ?
+      WHERE token_hash = ? AND credentials = ?
+    `).bind(label || primaryLabel(vault), await sealCredentials(key, vault), now.toISOString(), expiresAt,
+      hash, row.credentials).run();
+    if (changed(result)) return { expiresAt };
   }
-  vault[region] = { label, auth };
-  const expiresAt = new Date(now.getTime() + SESSION_TTL_SECONDS * 1000).toISOString();
-  await db.prepare('UPDATE sessions SET email = ?, credentials = ?, last_used_at = ?, expires_at = ? WHERE token_hash = ?')
-    .bind(label || primaryLabel(vault), await sealCredentials(key, vault), now.toISOString(), expiresAt, row.token_hash).run();
-  return { expiresAt };
 }
 
 export async function readSession(db, key, cookieHeader, now = new Date()) {
@@ -174,22 +186,30 @@ export async function deleteSession(db, token, now = new Date()) {
 export async function clearRegionSession(db, key, token, region, now = new Date()) {
   if (!token || !REGIONS.includes(region)) return;
   const hash = await hashToken(token);
-  const row = await db.prepare('SELECT * FROM sessions WHERE token_hash = ?').bind(hash).first();
-  if (!row) return;
-  let vault;
-  try {
-    vault = normalizeVault(await openCredentials(key, row.credentials));
-  } catch {
-    await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(hash).run();
-    return;
+  while (true) {
+    const row = await db.prepare('SELECT * FROM sessions WHERE token_hash = ?').bind(hash).first();
+    if (!row) return;
+    let vault;
+    try {
+      vault = normalizeVault(await openCredentials(key, row.credentials));
+    } catch {
+      const result = await db.prepare('DELETE FROM sessions WHERE token_hash = ? AND credentials = ?')
+        .bind(hash, row.credentials).run();
+      if (changed(result)) return;
+      continue;
+    }
+    vault[region] = null;
+    if (!vault.global && !vault.cn) {
+      const result = await db.prepare('DELETE FROM sessions WHERE token_hash = ? AND credentials = ?')
+        .bind(hash, row.credentials).run();
+      if (changed(result)) return;
+      continue;
+    }
+    const result = await db.prepare(`
+      UPDATE sessions SET email = ?, credentials = ? WHERE token_hash = ? AND credentials = ?
+    `).bind(primaryLabel(vault), await sealCredentials(key, vault), hash, row.credentials).run();
+    if (changed(result)) return;
   }
-  vault[region] = null;
-  if (!vault.global && !vault.cn) {
-    await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(hash).run();
-    return;
-  }
-  await db.prepare('UPDATE sessions SET email = ?, credentials = ? WHERE token_hash = ?')
-    .bind(primaryLabel(vault), await sealCredentials(key, vault), hash).run();
 }
 
 export async function pruneSessions(db, now = new Date()) {

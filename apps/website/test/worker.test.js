@@ -6,6 +6,9 @@ import { PICO_ITEM_ID } from '@nkanf-dev/pico-store-sdk/pico';
 import { apkResponse } from '../src/delivery.js';
 import { loginWithCnSso } from '../src/cn-sso.js';
 import { openLocalD1 } from '../src/local-db.js';
+import {
+  clearRegionSession, createSession, deriveSessionKey, readSession, saveRegionSession,
+} from '../src/session.js';
 import worker, { checkForRelease } from '../src/worker.js';
 import { readReleaseState, recordReleaseFailure, recordReleaseSuccess } from '../src/store.js';
 
@@ -355,6 +358,33 @@ test('login stores an opaque session and rejects cross-site posts', async () => 
       assert.deepEqual(await (await worker.fetch(request('/api/account/session', { headers: { cookie } }), env)).json(), anonymousSession);
     });
   } finally { env.DB.close(); }
+});
+
+test('concurrent region saves and logout merge instead of overwriting a stale vault', async () => {
+  const db = openLocalD1();
+  const key = await deriveSessionKey(SESSION_SECRET);
+  try {
+    const { token } = await createSession(db, key, {
+      region: 'global', label: 'old-global', auth: { uid: 'old-global', cookies: {} },
+    });
+    const [globalSave, cnSave] = await Promise.all([
+      saveRegionSession(db, key, { token, region: 'global', label: 'new-global', auth: { uid: 'new-global', cookies: {} } }),
+      saveRegionSession(db, key, { token, region: 'cn', label: 'new-cn', auth: { uid: 'new-cn', cookies: {} } }),
+    ]);
+    assert.ok(globalSave);
+    assert.ok(cnSave);
+    let session = await readSession(db, key, `psl_session=${token}`);
+    assert.equal(session.regions.global.auth.uid, 'new-global');
+    assert.equal(session.regions.cn.auth.uid, 'new-cn');
+
+    await Promise.all([
+      clearRegionSession(db, key, token, 'cn'),
+      saveRegionSession(db, key, { token, region: 'global', label: 'latest-global', auth: { uid: 'latest-global', cookies: {} } }),
+    ]);
+    session = await readSession(db, key, `psl_session=${token}`);
+    assert.equal(session.regions.global.auth.uid, 'latest-global');
+    assert.equal(session.regions.cn, null);
+  } finally { db.close(); }
 });
 
 test('an invalid logout region is rejected without clearing the global session', async () => {
