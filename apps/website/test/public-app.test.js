@@ -7,7 +7,7 @@ const source = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'
 const searchSource = readFileSync(new URL('../public/search.js', import.meta.url), 'utf8')
   .replace("import { isFreePrice, isPaidPrice } from '/pico.js';", '');
 const allAppsSource = readFileSync(new URL('../public/all-apps.js', import.meta.url), 'utf8');
-const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../dist/app/index.html', import.meta.url), 'utf8');
 const items = [
   { itemId: '111', packageName: 'com.example.a', name: 'App A' },
   { itemId: '222', packageName: 'com.example.b', name: 'App B' },
@@ -38,7 +38,7 @@ function element() {
   };
 }
 
-async function browser(override = () => undefined, href = 'https://example.test/') {
+async function browser(override = () => undefined, href = 'https://example.test/?itemId=111&package=com.example.a#app-details') {
   const elements = new Map([...html.matchAll(/id="([^"]+)"/g)].map(([, id]) => [id, element()]));
   const translated = [];
   const placeholders = [];
@@ -57,7 +57,7 @@ async function browser(override = () => undefined, href = 'https://example.test/
     static createObjectURL(blob) { const id = `blob:report-${blobs.size}`; blobs.set(id, blob); return id; }
     static revokeObjectURL() {}
   }
-  vm.runInNewContext(source, {
+  const context = vm.createContext({
     URL: BrowserURL, URLSearchParams, Blob, AbortSignal, Intl, location, matchMedia: () => ({ matches: true }),
     navigator: { language: 'en', userAgent: 'Fixture browser', clipboard: { writeText: async text => copied.push(text) } },
     history: { replaceState(_state, _unused, url) { location.href = String(url); } },
@@ -88,9 +88,10 @@ async function browser(override = () => undefined, href = 'https://example.test/
       throw new Error(`unexpected browser request: ${path}`);
     },
   });
+  vm.runInContext(source, context);
   await flush();
   return { get: id => elements.get(id), calls, location, copied, saved,
-    select: index => elements.get('catalog-items').children[index].events.click(),
+    select: index => vm.runInContext(`selectItem(${JSON.stringify(items[index].itemId)})`, context),
     click: id => elements.get(id).events.click(),
     login: () => elements.get('account-form').events.submit({ preventDefault() {} }),
   };

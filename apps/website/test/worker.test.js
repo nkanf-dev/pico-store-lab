@@ -229,15 +229,7 @@ test('the page, the script, and both locales stay in agreement', () => {
     .map(path => readFileSync(new URL(path, dist), 'utf8')).join('\n');
   const source = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
   const htmlIds = new Set([...html.matchAll(/id="([^"]+)"/g)].map(match => match[1]));
-  // These legacy single-page controls remain behind optional guards in app.js;
-  // the standalone /all-apps/ page owns the live catalog UI now.
-  const legacyOptional = new Set([
-    'all-apps-tools', 'all-apps-load', 'catalog-items',
-    'all-apps-query', 'all-apps-sort', 'all-apps-category', 'all-apps-price',
-    'all-apps-pagination', 'all-apps-page', 'all-apps-prev', 'all-apps-next',
-  ]);
   for (const [, name] of source.matchAll(/\$\('([^']+)'\)/g)) {
-    if (legacyOptional.has(name)) continue;
     assert.ok(htmlIds.has(name), `app.js references #${name}, which no built page defines`);
   }
   const start = source.indexOf('const translations = {');

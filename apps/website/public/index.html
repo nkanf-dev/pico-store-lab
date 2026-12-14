@@ -16,68 +16,7 @@
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <div class="shell">
-    <header class="masthead">
-      <a class="brand" href="/" aria-label="PICO Store Lab home"><span class="brand-mark">P/</span><span>PICO<br>STORE LAB</span></a>
-      <div class="masthead-meta"><span class="masthead-index-label" data-i18n="indexLabel">PICO APP CATALOG</span><a class="repository-link" href="__STORE_REPOSITORY_URL__" target="_blank" rel="noopener noreferrer" data-i18n="repositoryLink">GitHub ↗</a><div class="masthead-region" role="tablist" aria-label="Store region"><button type="button" id="region-global" class="masthead-region-option" role="tab" aria-selected="true" data-i18n="regionGlobalShort">Global</button><button type="button" id="region-cn" class="masthead-region-option" role="tab" aria-selected="false" data-i18n="regionCnShort">China</button></div><button id="language" class="language" aria-label="Switch to Chinese">中文</button></div>
-    </header>
-
     <main>
-      <section class="hero" aria-labelledby="hero-title">
-        <div class="hero-copy">
-          <p class="eyebrow"><span class="indicator"></span> PICO GLOBAL / ANDROID XR</p>
-          <h1 id="hero-title"><span data-i18n="heroLine">Find PICO apps.</span><br><em data-i18n="heroAccent">Download and install.</em></h1>
-          <p class="intro" data-i18n="intro">Search for apps, check their versions, and download with your PICO global account. Use the website to save an APK, or install apps directly on your headset with our Android app.</p>
-          <div class="hero-actions">
-            <a id="guide-link" class="action primary" href="__STORE_PLAYER_GUIDE_URL__" target="_blank" rel="noopener noreferrer"><span data-i18n="playerGuide">How to download</span> <span aria-hidden="true">↗</span></a>
-            <a class="action secondary" href="#catalog" data-i18n="exploreCatalog">Browse apps ↓</a>
-          </div>
-        </div>
-        <div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="hero-glyph">P<span>/</span></div><div class="art-caption">PICO APP CATALOG<br><span data-i18n="artCaption">BROWSE / DOWNLOAD / INSTALL</span></div></div>
-      </section>
-
-      <section id="discovery" class="discovery" aria-label="Find apps">
-        <form id="search-form" class="search-form"><label for="search-word" data-i18n="searchLabel">Search PICO apps</label><div><input id="search-word" type="search" required maxlength="100" placeholder="App name" data-i18n-placeholder="searchPlaceholder"><button type="submit" data-i18n="searchButton">Search</button></div></form>
-        <div class="price-filter" role="group" aria-label="Price filter">
-          <button type="button" class="price-option" data-price="all" aria-pressed="true" data-i18n="priceAll">All</button>
-          <button type="button" class="price-option" data-price="free" aria-pressed="false" data-i18n="priceFree">Free</button>
-          <button type="button" class="price-option" data-price="paid" aria-pressed="false" data-i18n="pricePaid">Paid</button>
-        </div>
-        <p id="search-status" role="status" aria-live="polite"></p>
-        <div id="search-results" class="search-results"></div>
-      </section>
-      <section id="all-apps" class="all-apps" aria-labelledby="all-apps-heading">
-        <div class="all-apps-header">
-          <div class="all-apps-heading-copy">
-            <p class="eyebrow"><span class="indicator"></span><span data-i18n="allAppsEyebrow">PICO STORE / FULL CATALOG</span></p>
-            <h2 id="all-apps-heading" data-i18n="allAppsLabel">All apps</h2>
-            <p class="all-apps-sub" data-i18n="allAppsHint">Every app in the store, newest update first.</p>
-          </div>
-          <div class="all-apps-stat" aria-hidden="true"><strong id="all-apps-count">—</strong><span data-i18n="allAppsCountLabel">APPS</span></div>
-        </div>
-        <div class="all-apps-controls">
-          <button id="all-apps-load" type="button" data-i18n="loadAllApps">Load all apps</button>
-          <div id="all-apps-tools" class="all-apps-tools" hidden>
-            <label class="all-apps-search" for="all-apps-query"><span data-i18n="allAppsSearchLabel">Filter</span><input id="all-apps-query" type="search" maxlength="80" placeholder="Name or publisher" data-i18n-placeholder="allAppsSearchPlaceholder"></label>
-            <label class="all-apps-sort-label" for="all-apps-sort"><span data-i18n="sortLabel">Sort</span><select id="all-apps-sort">
-              <option value="updated" data-i18n="sortUpdated">Recently updated</option>
-              <option value="name" data-i18n="sortName">Name A–Z</option>
-              <option value="rating" data-i18n="sortRating">Rating</option>
-            </select></label>
-          </div>
-          <span id="all-apps-status" class="all-apps-status" role="status" aria-live="polite"></span>
-        </div>
-        <div id="all-apps-results" class="all-apps-results" hidden></div>
-        <nav id="all-apps-pagination" class="all-apps-pagination" aria-label="All apps pages" hidden>
-          <button id="all-apps-prev" type="button" data-i18n="allAppsPrev">← Previous</button>
-          <span id="all-apps-page" class="all-apps-page">1 / 1</span>
-          <button id="all-apps-next" type="button" data-i18n="allAppsNext">Next →</button>
-        </nav>
-      </section>
-      <section id="catalog" class="section-head" aria-label="Recommended apps"><span data-i18n="catalogLabel">01 / RECOMMENDED</span><span data-i18n="catalogHint">CHOOSE AN APP</span></section>
-      <div id="catalog-items" class="catalog-items" role="group" aria-label="Available apps"></div>
-      <section class="section-head" aria-label="Favorites"><span data-i18n="favoritesLabel">FAVORITES</span><span data-i18n="favoritesHint">SAVED ON THIS DEVICE</span></section>
-      <div id="favorite-items" class="catalog-items"></div>
       <section id="app-details" class="app-detail" aria-labelledby="release-heading" tabindex="-1">
         <div class="detail-heading-row"><span id="status-pill" class="status" role="status"></span></div>
         <div class="app-overview">
@@ -187,8 +126,5 @@
         </div>
       </section>
     </main>
-
-    <footer><span data-i18n="communityLabel">PICO STORE LAB / OPEN SOURCE</span><span data-i18n="disclaimer">An independent community project, not affiliated with PICO.</span></footer>
-  </div>
 </body>
 </html>

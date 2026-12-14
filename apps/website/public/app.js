@@ -8,41 +8,6 @@ const translations = {
     "catalogLabel": "MORE APPS",
     "catalogHint": "CHOOSE AN APP",
     "currentLabel": "APP DETAILS",
-    "searchLabel": "Search PICO apps",
-    "searchPlaceholder": "App name",
-    "searchButton": "Search",
-    "searching": "Searching…",
-    "searchEmpty": "No apps found. Try another name.",
-    "searchFailed": "Search is unavailable. Please try again later.",
-    "priceAll": "All",
-    "priceFree": "Free",
-    "pricePaid": "Paid",
-    "allAppsLabel": "All apps",
-    "allAppsEyebrow": "PICO STORE / FULL CATALOG",
-    "allAppsHint": "Every app in the store, newest update first.",
-    "allAppsCountLabel": "APPS",
-    "loadAllApps": "Load all apps",
-    "allAppsLoading": "Loading the full store…",
-    "allAppsLoaded": "apps",
-    "allAppsEmpty": "No apps found.",
-    "allAppsFailed": "Could not load the app list. Please try again.",
-    "allAppsNoMatch": "No app matches this filter.",
-    "allAppsSearchLabel": "Filter",
-    "allAppsSearchPlaceholder": "Name or publisher",
-    "allAppsPrev": "← Previous",
-    "allAppsNext": "Next →",
-    "allAppsRange": "Showing {start}–{end} of {total}",
-    "allAppsTableApp": "App / publisher",
-    "allAppsTableCategory": "Category",
-    "allAppsTableUpdated": "Updated",
-    "allAppsTableRating": "Rating",
-    "allAppsTablePrice": "Price",
-    "sortLabel": "Sort",
-    "sortUpdated": "Recently updated",
-    "sortName": "Name A–Z",
-    "sortRating": "Rating",
-    "favoritesLabel": "FAVORITES",
-    "favoritesHint": "SAVED ON THIS DEVICE",
     "favoriteAdd": "Add to favorites ☆",
     "favoriteRemove": "Remove from favorites ★",
     "packageLabel": "APP",
@@ -150,7 +115,6 @@ const translations = {
     "platforms": "Headsets",
     "version": "Version",
     "rating": "Rating",
-    "viewApp": "View app →",
     "detailUnavailable": "Details could not be loaded. View this app in PICO Store for more information.",
     "screenshot": "App screenshot",
     "fileDetails": "File details",
@@ -187,41 +151,6 @@ const translations = {
     "catalogLabel": "更多应用",
     "catalogHint": "选择应用",
     "currentLabel": "应用详情",
-    "searchLabel": "搜索 PICO 应用",
-    "searchPlaceholder": "输入应用名称",
-    "searchButton": "搜索",
-    "searching": "正在搜索…",
-    "searchEmpty": "没有找到应用，试试其他名称。",
-    "searchFailed": "暂时无法搜索，请稍后重试。",
-    "priceAll": "全部",
-    "priceFree": "免费",
-    "pricePaid": "付费",
-    "allAppsLabel": "全部应用",
-    "allAppsEyebrow": "PICO 商店 / 全量目录",
-    "allAppsHint": "商店里的每一款应用，按最近更新时间排列。",
-    "allAppsCountLabel": "款应用",
-    "loadAllApps": "拉取全部应用",
-    "allAppsLoading": "正在拉取商店全量目录…",
-    "allAppsLoaded": "款应用",
-    "allAppsEmpty": "没有找到应用。",
-    "allAppsFailed": "无法加载应用列表，请稍后重试。",
-    "allAppsNoMatch": "没有符合筛选条件的应用。",
-    "allAppsSearchLabel": "筛选",
-    "allAppsSearchPlaceholder": "名称或发行商",
-    "allAppsPrev": "← 上一页",
-    "allAppsNext": "下一页 →",
-    "allAppsRange": "显示 {start}–{end} / 共 {total} 款",
-    "allAppsTableApp": "应用 / 发行商",
-    "allAppsTableCategory": "分类",
-    "allAppsTableUpdated": "更新",
-    "allAppsTableRating": "评分",
-    "allAppsTablePrice": "价格",
-    "sortLabel": "排序",
-    "sortUpdated": "最近更新",
-    "sortName": "名称 A–Z",
-    "sortRating": "评分",
-    "favoritesLabel": "收藏",
-    "favoritesHint": "保存在此设备",
     "favoriteAdd": "加入收藏 ☆",
     "favoriteRemove": "取消收藏 ★",
     "packageLabel": "应用",
@@ -329,7 +258,6 @@ const translations = {
     "platforms": "支持的头显",
     "version": "版本",
     "rating": "评分",
-    "viewApp": "查看应用 →",
     "detailUnavailable": "暂时无法加载完整介绍，可以前往 PICO 商店查看。",
     "screenshot": "应用截图",
     "fileDetails": "文件信息",
@@ -368,19 +296,10 @@ const pageContext = document.documentElement.dataset ?? {};
 let initialCatalog = [];
 try { initialCatalog = JSON.parse($('catalog-data')?.textContent || '[]'); } catch { initialCatalog = []; }
 if (!Array.isArray(initialCatalog)) initialCatalog = [];
-const publicPaths = Object.fromEntries(initialCatalog.filter(item => item.state?.slug).map(item => [item.itemId, item.state.slug]));
 let locale = requested === 'en' || requested === 'zh-CN'
   ? requested : pageContext.seo ? document.documentElement.lang : navigator.language.startsWith('zh') ? 'zh-CN' : 'en';
 let currentState = null;
 let catalogItems = initialCatalog;
-let searchItems = [];
-let allApps = [];
-let allAppsLoaded = false;
-let allAppsLoading = false;
-let allAppsSort = 'updated';
-let allAppsPage = 1;
-let allAppsQuery = '';
-const ALL_APPS_PAGE_SIZE = 24;
 const selectedQuery = new URL(location.href).searchParams;
 let selectedId = pageContext.itemId || (/^[0-9]{1,20}$/.test(selectedQuery.get('itemId') || '') ? selectedQuery.get('itemId') : null);
 let fromSnapshot = false;
@@ -396,8 +315,6 @@ function isFavorite(item, regionValue = region) {
 let region = selectedQuery.get('region') === 'cn' ? 'cn'
   : selectedQuery.get('region') === 'global' ? 'global'
     : localStorage.getItem('pico-store-region') === 'cn' ? 'cn' : 'global';
-const storedPrice = localStorage.getItem('pico-store-price-filter');
-let priceFilter = storedPrice === 'free' || storedPrice === 'paid' ? storedPrice : 'all';
 const DEVICE_CODES = ['B3110', 'A9210', 'A8A10', 'A8110', 'A7H10'];
 const DEFAULT_DEVICE = 'A9210';
 const SPACE_PRO_VERIFIED = new Set(['com.JigSpace.JigViewer', 'cn.wps.moffice_eng']);
@@ -420,12 +337,6 @@ function formatTime(value) {
     : new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
-function formatTableDate(value) {
-  if (!value) return '—';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '—' : new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date);
-}
-
 function applyLocale() {
   document.documentElement.lang = locale;
   for (const element of document.querySelectorAll('[data-i18n]')) {
@@ -438,232 +349,17 @@ function applyLocale() {
   }
   if (!pageContext.seo) document.title = locale === 'en' ? 'PICO Store Lab — Browse and download PICO apps' : 'PICO Store Lab — 浏览与下载 PICO 应用';
   if (currentState && $('app-details')) render(currentState, fromSnapshot);
-  if (allAppsLoaded && $('all-apps-results')) renderAllApps();
   renderAccount();
   renderDownload();
 }
 
-function renderCards(container, items, showUpdated = false, showScore = false) {
-  container.replaceChildren();
-  for (const item of items) {
-    const button = document.createElement('a');
-    const base = locale === 'en' ? '/en' : '';
-    const slug = publicPaths[item.itemId];
-    button.href = slug ? `${base}/apps/${slug}/` : `${base}/?itemId=${encodeURIComponent(item.itemId)}&package=${encodeURIComponent(item.packageName)}#app-details`;
-    button.className = `catalog-item${item.itemId === selectedId ? ' selected' : ''}`;
-    if (item.itemId === selectedId) button.setAttribute('aria-current', 'page');
-    const name = document.createElement('strong');
-    name.textContent = item.name;
-    const subtitle = document.createElement('span');
-    const details = [t('viewApp')];
-    if (showUpdated && item.updatedAt) details.push(formatTime(item.updatedAt * 1000));
-    if (showScore && typeof item.score === 'number' && Number.isFinite(item.score)) details.push(`★ ${item.score.toFixed(2)}`);
-    subtitle.textContent = details.join(' · ');
-    button.append(name, subtitle);
-    if (typeof item.price === 'string' && item.price.trim() !== '') {
-      const price = document.createElement('em');
-      price.className = 'card-price';
-      price.textContent = /^\s*0+(?:\.0+)?\s*$/.test(item.price) ? t('free') : item.price;
-      button.append(price);
-    }
-    button.addEventListener('click', event => {
-      if (pageContext.seo && event) return; // Real links preserve shareable URLs and normal browser navigation.
-      event?.preventDefault();
-      selectItem(item.itemId, true);
-    });
-    container.append(button);
-  }
-}
-
-function renderCatalog() {
-  // Kept for the legacy template in public/index.html; the generated site uses
-  // dedicated search and catalog pages instead.
-  if ($('catalog-items')) renderCards($('catalog-items'), catalogItems);
-}
-
-function allAppsHref(item) {
-  const base = locale === 'en' ? '/en' : '';
-  const slug = publicPaths[item.itemId];
-  return slug ? `${base}/apps/${slug}/` : `${base}/?itemId=${encodeURIComponent(item.itemId)}&package=${encodeURIComponent(item.packageName)}#app-details`;
-}
-
-function sortedAllApps() {
-  const items = [...allApps];
-  const byUpdated = (a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0);
-  const byName = (a, b) => a.name.localeCompare(b.name, locale);
-  if (allAppsSort === 'name') return items.sort((a, b) => byName(a, b) || byUpdated(a, b));
-  if (allAppsSort === 'rating') return items.sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || byUpdated(a, b));
-  return items.sort((a, b) => byUpdated(a, b) || byName(a, b));
-}
-
-function filteredAllApps() {
-  const query = allAppsQuery.trim().toLocaleLowerCase(locale);
-  const items = sortedAllApps();
-  if (!query) return items;
-  return items.filter(item => [item.name, item.publisher, item.genres]
-    .some(value => String(value ?? '').toLocaleLowerCase(locale).includes(query)));
-}
-
-function allAppsPrice(item) {
-  const price = String(item.price ?? '').trim();
-  if (/^0+(?:\.0+)?$/.test(price)) return t('free');
-  if (!price) return '—';
-  if (item.currency === 'CNY') return `¥${price}`;
-  if (item.currency === 'USD') return `$${price}`;
-  return item.currency ? `${price} ${item.currency}` : price;
-}
-
-function renderAllApps() {
-  if (!allAppsLoaded || !$('all-apps-results')) return;
-  const container = $('all-apps-results');
-  const items = filteredAllApps();
-  const totalPages = Math.max(1, Math.ceil(items.length / ALL_APPS_PAGE_SIZE));
-  allAppsPage = Math.min(Math.max(1, allAppsPage), totalPages);
-  const start = (allAppsPage - 1) * ALL_APPS_PAGE_SIZE;
-  const pageItems = items.slice(start, start + ALL_APPS_PAGE_SIZE);
-  $('all-apps-count').textContent = String(allApps.length);
-  $('all-apps-tools').hidden = false;
-  container.replaceChildren();
-  container.hidden = false;
-
-  if (!items.length) {
-    const empty = document.createElement('p');
-    empty.className = 'all-apps-empty';
-    empty.textContent = allAppsQuery.trim() ? t('allAppsNoMatch') : t('allAppsEmpty');
-    container.append(empty);
-    $('all-apps-status').textContent = '0 / 0';
-    $('all-apps-pagination').hidden = true;
-    return;
-  }
-
-  const header = document.createElement('div');
-  header.className = 'app-row app-row-head';
-  for (const label of ['#', t('allAppsTableApp'), t('allAppsTableCategory'), t('allAppsTableUpdated'), t('allAppsTableRating'), t('allAppsTablePrice'), '']) {
-    const cell = document.createElement('span');
-    cell.textContent = label;
-    header.append(cell);
-  }
-  container.append(header);
-
-  pageItems.forEach((item, index) => {
-    const row = document.createElement('a');
-    row.className = `app-row${item.itemId === selectedId ? ' selected' : ''}`;
-    row.href = allAppsHref(item);
-    if (item.itemId === selectedId) row.setAttribute('aria-current', 'page');
-    row.addEventListener('click', event => {
-      if (pageContext.seo) return;
-      event.preventDefault();
-      selectItem(item.itemId, true);
-    });
-
-    const rank = document.createElement('span');
-    rank.className = 'app-rank';
-    rank.textContent = String(start + index + 1).padStart(3, '0');
-
-    const main = document.createElement('span');
-    main.className = 'app-main';
-    const name = document.createElement('strong');
-    name.textContent = item.name;
-    const publisher = document.createElement('span');
-    publisher.className = 'app-row-publisher';
-    publisher.textContent = item.publisher || t('publicDetail');
-    main.append(name, publisher);
-
-    const category = document.createElement('span');
-    category.className = 'app-category';
-    category.textContent = item.genres || '—';
-
-    const updated = document.createElement('span');
-    updated.className = 'app-updated';
-    updated.textContent = item.updatedAt ? formatTableDate(item.updatedAt * 1000) : '—';
-
-    const rating = document.createElement('span');
-    rating.className = `app-rating${allAppsSort === 'rating' ? ' accent' : ''}`;
-    rating.textContent = typeof item.score === 'number' && Number.isFinite(item.score) ? `★ ${item.score.toFixed(2)}` : '—';
-
-    const price = document.createElement('span');
-    price.className = 'app-price-cell';
-    price.textContent = allAppsPrice(item);
-
-    const arrow = document.createElement('span');
-    arrow.className = 'app-arrow';
-    arrow.textContent = '↗';
-    arrow.setAttribute('aria-hidden', 'true');
-
-    row.append(rank, main, category, updated, rating, price, arrow);
-    container.append(row);
-  });
-
-  $('all-apps-status').textContent = t('allAppsRange', {
-    start: start + 1, end: Math.min(start + ALL_APPS_PAGE_SIZE, items.length), total: items.length,
-  });
-  $('all-apps-page').textContent = `${allAppsPage} / ${totalPages}`;
-  $('all-apps-pagination').hidden = totalPages <= 1;
-  $('all-apps-prev').disabled = allAppsPage <= 1;
-  $('all-apps-next').disabled = allAppsPage >= totalPages;
-}
-
-async function loadAllApps() {
-  if (allAppsLoading) return;
-  allAppsLoading = true;
-  $('all-apps-load').disabled = true;
-  $('all-apps-status').textContent = t('allAppsLoading');
-  try {
-    const response = await fetch(`/api/apps?region=${region}&device=${device}&sort=updated&lang=${locale === 'zh-CN' ? 'zh' : 'en'}`);
-    if (!response.ok) throw new Error('apps unavailable');
-    const result = await response.json();
-    allApps = Array.isArray(result.items) ? result.items : [];
-    allAppsLoaded = true;
-    allAppsPage = 1;
-    allAppsQuery = '';
-    $('all-apps-query').value = '';
-    renderAllApps();
-  } catch {
-    allAppsLoaded = false;
-    allApps = [];
-    $('all-apps-count').textContent = '—';
-    $('all-apps-tools').hidden = true;
-    $('all-apps-results').hidden = true;
-    $('all-apps-pagination').hidden = true;
-    $('all-apps-status').textContent = t('allAppsFailed');
-  } finally {
-    allAppsLoading = false;
-    $('all-apps-load').disabled = false;
-  }
-}
-
-on('all-apps-load', 'click', loadAllApps);
-on('all-apps-sort', 'change', () => {
-  allAppsSort = $('all-apps-sort').value;
-  allAppsPage = 1;
-  renderAllApps();
-});
-on('all-apps-query', 'input', () => {
-  allAppsQuery = $('all-apps-query').value;
-  allAppsPage = 1;
-  renderAllApps();
-});
-on('all-apps-prev', 'click', () => {
-  if (allAppsPage <= 1) return;
-  allAppsPage -= 1;
-  renderAllApps();
-  $('all-apps-results').scrollIntoView({ behavior: 'smooth', block: 'start' });
-});
-on('all-apps-next', 'click', () => {
-  allAppsPage += 1;
-  renderAllApps();
-  $('all-apps-results').scrollIntoView({ behavior: 'smooth', block: 'start' });
-});
-
 async function selectItem(itemId, scroll = false) {
-  const item = [...catalogItems, ...searchItems, ...favorites, ...allApps].find(entry => entry.itemId === itemId);
+  const item = [...catalogItems, ...favorites].find(entry => entry.itemId === itemId);
   if (!item) return;
   selectedId = itemId;
   document.body?.classList.add('has-selection');
   const request = ++detailRequest;
   invalidateDownload();
-  renderCatalog();
-  if (allAppsLoaded) renderAllApps();
   const base = item.state ?? { ...item, latestVersionCode: item.versionCode, releases: [], stale: true };
   render({ ...base, ...itemDetails.get(itemId) }, !item.state);
   if (scroll) {
@@ -801,41 +497,6 @@ function render(state, snapshot = false) {
   });
 }
 
-async function search() {
-  const word = $('search-word').value.trim();
-  if (!word) return;
-  $('search-status').textContent = t('searching');
-  try {
-    const priceQuery = priceFilter === 'all' ? '' : `&price=${priceFilter}`;
-    const response = await fetch(`/api/search?region=${region}&device=${device}&q=${encodeURIComponent(word)}${priceQuery}`);
-    if (!response.ok) throw new Error('search unavailable');
-    const result = await response.json();
-    searchItems = result.items ?? [];
-    $('search-status').textContent = searchItems.length ? '' : t('searchEmpty');
-  } catch { $('search-status').textContent = t('searchFailed'); }
-}
-
-on('search-form', 'submit', event => { event.preventDefault(); search(); });
-
-function renderPriceFilter() {
-  for (const button of document.querySelectorAll('.price-option')) {
-    const active = button.dataset.price === priceFilter;
-    button.classList.toggle('active', active);
-    button.setAttribute('aria-pressed', String(active));
-  }
-}
-
-for (const button of document.querySelectorAll('.price-option')) {
-  button.addEventListener('click', () => {
-    const next = button.dataset.price === 'free' || button.dataset.price === 'paid' ? button.dataset.price : 'all';
-    if (next === priceFilter) return;
-    priceFilter = next;
-    localStorage.setItem('pico-store-price-filter', priceFilter);
-    renderPriceFilter();
-    if ($('search-word').value.trim()) search();
-  });
-}
-renderPriceFilter();
 on('favorite-toggle', 'click', () => {
   if (!currentState?.itemId) return;
   const savedKey = item => String(item.itemId) === String(currentState.itemId) && (item.region || region) === region;
@@ -1195,21 +856,6 @@ function applyRegion({ reloadDetail = true } = {}) {
   }
   const intro = $('download-intro-text');
   if (intro) intro.textContent = region === 'cn' ? t('cnDownloadIntro') : t('downloadIntro');
-  allApps = [];
-  allAppsLoaded = false;
-  allAppsLoading = false;
-  allAppsPage = 1;
-  allAppsQuery = '';
-  for (const id of ['all-apps-query', 'all-apps-tools', 'all-apps-count', 'all-apps-results', 'all-apps-pagination', 'all-apps-status', 'all-apps-load']) {
-    if (!$(id)) continue;
-    if (id === 'all-apps-query') $(id).value = '';
-    if (id === 'all-apps-tools') $(id).hidden = true;
-    if (id === 'all-apps-count') $(id).textContent = '—';
-    if (id === 'all-apps-results') { $(id).replaceChildren(); $(id).hidden = true; }
-    if (id === 'all-apps-pagination') $(id).hidden = true;
-    if (id === 'all-apps-status') $(id).textContent = '';
-    if (id === 'all-apps-load') $(id).disabled = false;
-  }
   cnMobileTicket = '';
   cnSsoCookies = {};
   cnTicketMobile = '';
@@ -1253,9 +899,9 @@ function downloadError(error) {
 }
 
 // The app ID alone is not enough to ask PICO for a download, so pair it with
-// whichever package name the catalog, the search results, or the snapshot has.
+// whichever package name the catalog, favorites, or the snapshot has.
 function selectedPackage() {
-  const entry = [...catalogItems, ...searchItems, ...favorites, ...allApps]
+  const entry = [...catalogItems, ...favorites]
     .find(item => item.itemId === selectedId);
   return currentState?.itemId === selectedId ? currentState.packageName : entry?.packageName;
 }
