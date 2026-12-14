@@ -6,6 +6,7 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const searchSource = readFileSync(new URL('../public/search.js', import.meta.url), 'utf8')
   .replace("import { isFreePrice, isPaidPrice } from '/pico.js';", '');
+const allAppsSource = readFileSync(new URL('../public/all-apps.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 const items = [
   { itemId: '111', packageName: 'com.example.a', name: 'App A' },
@@ -20,6 +21,7 @@ const deferred = () => { let resolve; const promise = new Promise(done => { reso
 function element() {
   const classes = new Set();
   return { children: [], events: {}, attrs: {}, dataset: {}, value: '', files: [], textContent: '', hidden: false, disabled: false,
+    get firstElementChild() { return this.children[0]; },
     classList: {
       add: name => classes.add(name),
       remove: name => classes.delete(name),
@@ -31,7 +33,8 @@ function element() {
     getAttribute(name) { return this.attrs[name]; },
     removeAttribute(name) { delete this.attrs[name]; },
     append(...children) { this.children.push(...children); },
-    replaceChildren(...children) { this.children = children; }, focus() {}, scrollIntoView() {}, click() {},
+    replaceChildren(...children) { this.children = children; }, after(node) { this.afterNode = node; },
+    focus() {}, scrollIntoView() {}, click() {},
   };
 }
 
@@ -142,6 +145,64 @@ test('a stale search response cannot overwrite a newer query', async () => {
   await flush();
   assert.deepEqual(page.resultIds(), ['new']);
   assert.equal(page.get('search-count').textContent, '1');
+});
+
+test('an old all-apps prefetch cannot populate a changed filter cache', async () => {
+  const oldSecondPage = deferred();
+  const elements = new Map([
+    'all-apps-results', 'all-apps-status', 'all-apps-count', 'all-apps-footer', 'all-apps-category',
+  ].map(id => [id, element()]));
+  elements.get('all-apps-category').options = [{ value: 'all' }, { value: 'sports' }];
+  const location = { href: 'https://example.test/all-apps/', origin: 'https://example.test', search: '' };
+  const calls = [];
+  const context = vm.createContext({
+    URL, URLSearchParams, Intl, location,
+    history: { replaceState(_state, _unused, url) {
+      location.href = String(url);
+      location.search = new URL(location.href).search;
+    } },
+    localStorage: { getItem: () => null, setItem() {} },
+    window: { innerHeight: 600 },
+    document: {
+      documentElement: { lang: 'en' },
+      getElementById: id => elements.get(id),
+      createElement: () => element(),
+    },
+    fetch: path => {
+      const query = new URL(path, 'https://example.test').searchParams;
+      const page = Number(query.get('page'));
+      const category = query.get('category');
+      calls.push({ page, category });
+      if (page === 2 && category === 'all') return oldSecondPage.promise;
+      return Response.json({ items: [{
+        itemId: `${category}-${page}`, packageName: `com.example.${category}${page}`, name: `${category}-${page}`, price: '0',
+      }], total: 2, page, pageTotal: 2 });
+    },
+    requestAnimationFrame: () => 1,
+    addEventListener() {}, scrollTo() {}, scrollY: 0,
+  });
+  vm.runInContext(allAppsSource, context);
+  await flush();
+  const prefetch = vm.runInContext('preloadNextPage()', context);
+  await flush();
+
+  const category = elements.get('all-apps-category');
+  category.value = 'sports';
+  category.events.change({ target: category });
+  await flush();
+  oldSecondPage.resolve(Response.json({ items: [{
+    itemId: 'stale-2', packageName: 'com.example.stale2', name: 'stale-2', price: '0',
+  }], total: 2, page: 2, pageTotal: 2 }));
+  await prefetch;
+  await flush();
+  assert.equal(vm.runInContext('preloadedPage', context), 0);
+  assert.equal(vm.runInContext('pageCache.has(2)', context), false);
+
+  await vm.runInContext('goToPage(2)', context);
+  const ids = elements.get('all-apps-results').children.slice(1)
+    .map(row => new URL(row.href, 'https://example.test').searchParams.get('itemId'));
+  assert.deepEqual(ids, ['sports-2']);
+  assert.ok(calls.some(call => call.page === 2 && call.category === 'sports'));
 });
 
 test('switching languages preserves the signed-in account and works after reload', async () => {

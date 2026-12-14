@@ -484,20 +484,22 @@ async function preloadNextPage() {
   const next = pageIndex + 1;
   if (pageSize === 'all' || pageIndex >= pageTotal || preloadedPage === next || prefetchingPage === next || pageLoading) return;
   prefetchingPage = next;
+  const token = requestToken;
   try {
     let payload = pageCache.get(next);
     if (!payload) {
       payload = await fetchAppsPage(next);
+      if (token !== requestToken) return;
       pageCache.set(Number(payload.page) || next, payload);
     }
-    if (Number(payload.page) !== next || pageIndex + 1 !== next) return;
+    if (token !== requestToken || Number(payload.page) !== next || pageIndex + 1 !== next) return;
     const host = ensurePreloadHost();
     const start = pageStart(next);
     host.replaceChildren(...payload.items.map((item, offset) => createRow(item, start + offset, true)));
     preloadedItems = payload.items;
     preloadedPage = next;
   } catch { /* Prefetch is best-effort. */ } finally {
-    if (prefetchingPage === next) prefetchingPage = 0;
+    if (token === requestToken && prefetchingPage === next) prefetchingPage = 0;
   }
 }
 
