@@ -465,6 +465,27 @@ test('China SMS follows the SSO service redirect to collect store cookies', asyn
   } finally { env.DB.close(); }
 });
 
+test('China SSO accepts a redirect login response and follows its Location', async () => {
+  const calls = [];
+  const auth = await loginWithCnSso('13000000000', '123456', {
+    mobileTicket: 'mobile_ticket_REDIRECTLOGIN',
+  }, async url => {
+    calls.push(String(url));
+    if (calls.length === 1) {
+      return new Response(null, { status: 302, headers: {
+        location: 'https://store.picoxr.com/',
+        'set-cookie': 'sessionid=redirect-session; Path=/; HttpOnly',
+      } });
+    }
+    return new Response(null, { status: 200 });
+  });
+  assert.equal(auth.cookies.sessionid, 'redirect-session');
+  assert.deepEqual(calls, [
+    'https://sso.picoxr.com/quick_login/v2/?aid=264297&account_sdk_source=sso&sdk_version=2.2.2&language=zh',
+    'https://store.picoxr.com/',
+  ]);
+});
+
 test('China SSO never forwards session cookies to an HTTP redirect', async () => {
   const calls = [];
   const auth = await loginWithCnSso('13000000000', '123456', {

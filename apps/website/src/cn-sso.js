@@ -199,12 +199,12 @@ export async function loginWithCnSso(mobile, code, options = {}, fetchImpl = fet
     fixed_mix_mode: '1',
   }, fetchImpl, requestCookies);
   const body = response.body;
-  if (body?.error_code !== 0) throw ssoFailure(body);
+  if (response.status < 300 && body?.error_code !== 0) throw ssoFailure(body);
   const data = body?.data && typeof body.data === 'object' ? body.data : {};
   const cookies = { ...requestCookies, ...collectCookies(response.headers) };
   const redirectUrl = typeof data.redirect_url === 'string'
     ? data.redirect_url
-    : typeof body?.redirect_url === 'string' ? body.redirect_url : '';
+    : typeof body?.redirect_url === 'string' ? body.redirect_url : response.headers.get('location') ?? '';
   if (redirectUrl) await followServiceRedirect(redirectUrl, cookies, fetchImpl);
   for (const name of SESSION_COOKIE_NAMES) {
     if (typeof data[name] === 'string' && data[name] !== '') cookies[name] = data[name];
