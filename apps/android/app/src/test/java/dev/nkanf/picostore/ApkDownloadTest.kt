@@ -50,15 +50,15 @@ class ApkDownloadTest {
         assertEquals(listOf(file), dir.listFiles()!!.toList())
     }
 
-    @Test fun stalePackageVersionSizeAndDigestAreAdvisoryForReadableOriginals() = inDirectory { dir ->
+    @Test fun packageAndVersionMismatchesAreFatalAfterDiagnostics() = inDirectory { dir ->
         val codes = mutableListOf<String>()
-        val metadata = info.copy(packageName = "org.other.app", versionCode = 999, size = info.size + 10, md5 = "0".repeat(32))
-        val downloader = ApkDownload(dir, { connection() }, diagnostic = { code, _ -> codes += code })
-        val file = downloader.download(metadata) { _, _ -> }
-        assertArrayEquals(bytes, file.readBytes())
-        assertTrue(codes.contains("apk_package"))
-        assertTrue(codes.contains("metadata_difference"))
-        assertEquals(info.versionCode, ApkIdentity.read(file).versionCode)
+        var calls = 0
+        val downloader = ApkDownload(dir, { calls++; connection() }, diagnostic = { code, _ -> codes += code })
+        failure("apk_package") { downloader.download(info.copy(packageName = "org.other.app")) { _, _ -> } }
+        failure("apk_version") { downloader.download(info.copy(versionCode = 999)) { _, _ -> } }
+        assertEquals(2, calls)
+        assertEquals(listOf("apk_package", "apk_version"), codes)
+        assertTrue(dir.listFiles()!!.isEmpty())
     }
 
     @Test fun truncatedArchivesNeverBecomeInstallableAndRetryBeforeGivingUp() = inDirectory { dir ->

@@ -150,6 +150,7 @@ internal class ApkDownload(
             val actual = ApkIdentity.read(file)
             diagnostic(error.code, mapOf("actualPackage" to actual.packageName, "actualVersion" to actual.versionCode.toString(),
                 "expectedPackage" to info.packageName, "expectedVersion" to info.versionCode.toString()))
+            throw error
         }
     }
 
