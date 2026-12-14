@@ -30,6 +30,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.nkanf.picostore.sdk.PublicItem
+import dev.nkanf.picostore.sdk.PicoStoreConfig
+import dev.nkanf.picostore.sdk.SUPPORTED_DEVICES
 import dev.nkanf.picostore.sdk.StoreTarget
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
@@ -61,6 +63,7 @@ fun StoreScreen(
     entries: List<StoreEntry>, selected: PublicItem?, busy: Boolean, message: String,
     diagnosticReport: String?, onCopyReport: () -> Unit, onSaveReport: () -> Unit, onCollectReport: () -> Unit,
     downloadProgress: Pair<Long, Long?>?, themeMode: ThemeMode,
+    storeConfig: PicoStoreConfig,
     imageLoader: StoreImageLoader,
     email: String, signedIn: Boolean, favorites: Set<String>,
     compatibility: AppCompatibility, noAdaptationReason: String?, installedCopies: InstalledCopies,
@@ -78,6 +81,7 @@ fun StoreScreen(
     onInstallChoice: (InstallVariant) -> Unit, onDismissInstallChoice: () -> Unit,
     onConfirmOriginal: () -> Unit, onDismissOriginalWarning: () -> Unit,
     onBack: () -> Unit, onThemeChange: (ThemeMode) -> Unit,
+    onStoreConfigChange: (PicoStoreConfig) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
     var catalogFilter by remember { mutableStateOf(CatalogFilter.ALL) }
@@ -123,7 +127,8 @@ fun StoreScreen(
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     if (settingsOpen) {
-                        SettingsPage(themeMode, onThemeChange, { settingsOpen = false }, gutter, Modifier.weight(1f))
+                        SettingsPage(themeMode, onThemeChange, storeConfig, onStoreConfigChange, busy,
+                            { settingsOpen = false }, gutter, Modifier.weight(1f))
                     } else if (selected == null) {
                         val visible = when (catalogFilter) {
                             CatalogFilter.ALL -> entries
@@ -230,7 +235,7 @@ fun StoreScreen(
                         accountOpen = true
                         onCheckUpdate()
                     })
-                else if (accountOpen) AccountDialog(email, signedIn, busy, message,
+                else if (accountOpen) AccountDialog(email, signedIn, busy, message, storeConfig.region,
                     onDismiss = { accountOpen = false }, onSendCode = onSendCode,
                     onLogin = onLogin, onLogout = onLogout, updateVersion = updateVersion,
                     onCheckUpdate = onCheckUpdate, onOpenUpdate = onOpenUpdate,
@@ -587,37 +592,43 @@ private fun StatusStrip(message: String, busy: Boolean, progress: Pair<Long, Lon
 }
 
 @Composable
-private fun AccountDialog(email: String, signedIn: Boolean, busy: Boolean, message: String,
+private fun AccountDialog(email: String, signedIn: Boolean, busy: Boolean, message: String, region: String,
     onDismiss: () -> Unit, onSendCode: (String) -> Unit, onLogin: (String, String) -> Unit, onLogout: () -> Unit,
     updateVersion: String?, onCheckUpdate: () -> Unit, onOpenUpdate: () -> Unit, onShowAnnouncement: () -> Unit,
     profileVersions: Map<String, Long>, profileUpdateVersions: Map<String, Long>,
     onCheckProfileUpdate: () -> Unit, onOpenProfileUpdate: (String) -> Unit) {
-    var address by remember(email) { mutableStateOf(email) }
-    var code by remember { mutableStateOf("") }
+    var address by remember(email, region) { mutableStateOf(email) }
+    var code by remember(region) { mutableStateOf("") }
+    val china = region == "cn"
+    val validAddress = if (china) Regex("^1[3-9][0-9]{9}$").matches(address.trim()) else address.contains('@')
     val uri = LocalUriHandler.current
     AlertDialog(onDismissRequest = { if (!busy) onDismiss() }, shape = Edge,
         containerColor = MaterialTheme.colorScheme.background,
         title = { Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Eyebrow("PICO GLOBAL")
+            Eyebrow(if (china) "PICO 中国区" else "PICO GLOBAL")
             Text(stringResource(R.string.account), fontWeight = FontWeight.Black, fontSize = 28.sp)
         } },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (signedIn) Text(email, fontSize = 16.sp)
             else {
-                Text(stringResource(R.string.account_description), fontSize = 14.sp, lineHeight = 22.sp)
-                OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.email)) },
+                Text(stringResource(if (china) R.string.cn_account_description else R.string.account_description),
+                    fontSize = 14.sp, lineHeight = 22.sp)
+                OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(if (china) R.string.mobile_number else R.string.email)) },
                     enabled = !busy, singleLine = true, shape = Edge,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-                OutlinedButton(onClick = { onSendCode(address.trim()) }, enabled = !busy && address.contains('@'), shape = Edge) {
+                    keyboardOptions = KeyboardOptions(keyboardType = if (china) KeyboardType.Phone else KeyboardType.Email))
+                OutlinedButton(onClick = { onSendCode(address.trim()) }, enabled = !busy && validAddress, shape = Edge) {
                     Text(stringResource(R.string.send_code))
                 }
                 OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.verification_code)) },
                     enabled = !busy, singleLine = true, shape = Edge,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Text(stringResource(R.string.register_hint), fontSize = 13.sp, lineHeight = 20.sp)
-                TextButton(onClick = { uri.openUri(ProjectLinks.picoRegistrationUrl) }, contentPadding = PaddingValues(0.dp)) {
-                    Text(stringResource(R.string.register_account) + " ↗", fontWeight = FontWeight.SemiBold)
+                if (!china) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Text(stringResource(R.string.register_hint), fontSize = 13.sp, lineHeight = 20.sp)
+                    TextButton(onClick = { uri.openUri(ProjectLinks.picoRegistrationUrl) }, contentPadding = PaddingValues(0.dp)) {
+                        Text(stringResource(R.string.register_account) + " ↗", fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -658,7 +669,7 @@ private fun AccountDialog(email: String, signedIn: Boolean, busy: Boolean, messa
         } },
         confirmButton = {
             if (signedIn) ActionButton(stringResource(R.string.sign_out), !busy, onLogout)
-            else ActionButton(stringResource(R.string.sign_in), !busy && address.contains('@') && code.isNotBlank()) {
+            else ActionButton(stringResource(R.string.sign_in), !busy && validAddress && code.isNotBlank()) {
                 onLogin(address.trim(), code.trim()); code = ""
             }
         },
@@ -724,8 +735,9 @@ private fun StoreImage(imageLoader: StoreImageLoader, url: String?, modifier: Mo
 }
 
 @Composable
-private fun SettingsPage(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit, onBack: () -> Unit,
-    gutter: androidx.compose.ui.unit.Dp, modifier: Modifier) {
+private fun SettingsPage(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit,
+    storeConfig: PicoStoreConfig, onStoreConfigChange: (PicoStoreConfig) -> Unit, busy: Boolean,
+    onBack: () -> Unit, gutter: androidx.compose.ui.unit.Dp, modifier: Modifier) {
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(gutter),
         verticalArrangement = Arrangement.spacedBy(22.dp)) {
         TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
@@ -753,6 +765,40 @@ private fun SettingsPage(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Uni
                             fontWeight = FontWeight.Bold)
                     }
                 }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.store_region), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            listOf("global", "cn").forEach { region ->
+                OutlinedButton(
+                    onClick = {
+                        onStoreConfigChange(PicoStoreConfig.forRegion(region).withDevice(storeConfig.deviceName))
+                    },
+                    modifier = Modifier.fillMaxWidth(), enabled = !busy, shape = Edge,
+                    border = BorderStroke(if (region == storeConfig.region) 2.dp else 1.dp,
+                        if (region == storeConfig.region) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
+                ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(stringResource(if (region == "cn") R.string.china_region else R.string.global_region))
+                        if (region == storeConfig.region) Text("✓", color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.device_model), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            val deviceName = when (storeConfig.deviceName) {
+                "B3110" -> "PICO Space Pro"
+                "A9210" -> "PICO 4 Ultra"
+                "A8A10" -> "PICO 4 Pro"
+                "A8110" -> "PICO 4"
+                else -> "PICO Neo3"
+            }
+            OutlinedButton(onClick = {
+                val index = SUPPORTED_DEVICES.indexOf(storeConfig.deviceName).coerceAtLeast(0)
+                onStoreConfigChange(storeConfig.withDevice(SUPPORTED_DEVICES[(index + 1) % SUPPORTED_DEVICES.size]))
+            }, modifier = Modifier.fillMaxWidth(), enabled = !busy, shape = Edge) {
+                Text("$deviceName (${storeConfig.deviceName})")
             }
         }
         Text("PICO Store Lab  ${BuildConfig.VERSION_NAME}", fontSize = 12.sp,

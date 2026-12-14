@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableStateOf
 import dev.nkanf.picostore.sdk.PicoAuth
 import dev.nkanf.picostore.sdk.PicoStoreClient
+import dev.nkanf.picostore.sdk.PicoStoreConfig
 import dev.nkanf.picostore.sdk.PublicItem
 import dev.nkanf.picostore.sdk.StoreTarget
 import org.json.JSONArray
@@ -19,12 +20,13 @@ import android.content.ClipboardManager
 import android.os.Build
 
 class MainActivity : ComponentActivity() {
-    private val client = PicoStoreClient()
+    private lateinit var client: PicoStoreClient
+    private val storeConfig = mutableStateOf(PicoStoreConfig())
     private val worker = Executors.newSingleThreadExecutor()
     private val announcementWorker = Executors.newSingleThreadExecutor()
     private val prefs by lazy { getSharedPreferences("store", MODE_PRIVATE) }
     private val imageLoader by lazy { StoreImageLoader(this) }
-    private val account by lazy { StoreAccountFactory.create(this) }
+    private lateinit var account: StoreAccount
     private val auth = mutableStateOf<PicoAuth?>(null)
     private val email = mutableStateOf("")
     private val items = mutableStateOf<List<StoreEntry>>(emptyList())
@@ -83,6 +85,12 @@ class MainActivity : ComponentActivity() {
             diagnostic = diagnostics::event, failed = { runOnUiThread { diagnosticReport.value = diagnostics.snapshot() } }) {
                 text -> runOnUiThread { message.value = text }
             }
+        storeConfig.value = runCatching {
+            PicoStoreConfig.forRegion(prefs.getString("region", "global") ?: "global")
+                .withDevice(prefs.getString("device", "A9210") ?: "A9210")
+        }.getOrDefault(PicoStoreConfig())
+        client = PicoStoreClient(config = storeConfig.value)
+        account = StoreAccountFactory.create(this, storeConfig.value)
         restoreSession()
         installation.recover()
         favorites.value = prefs.getStringSet("favorites", emptySet()).orEmpty().toSet()
@@ -115,6 +123,7 @@ class MainActivity : ComponentActivity() {
                 busy = busy.value,
                 downloadProgress = downloadProgress.value,
                 themeMode = themeMode.value,
+                storeConfig = storeConfig.value,
                 imageLoader = imageLoader,
                 message = message.value,
                 diagnosticReport = diagnosticReport.value,
@@ -167,6 +176,7 @@ class MainActivity : ComponentActivity() {
                     themeMode.value = mode
                     prefs.edit().putString("theme", mode.name).apply()
                 },
+                onStoreConfigChange = ::changeStoreConfig,
             )
         }
         loadAnnouncement(true)
@@ -175,6 +185,25 @@ class MainActivity : ComponentActivity() {
             val versions = installation.profileKeys().mapNotNull { key -> installation.profileVersion(key)?.let { key to it } }.toMap()
             runOnUiThread { profileVersions.value = versions }
         }
+    }
+
+    private fun changeStoreConfig(config: PicoStoreConfig) {
+        if (busy.value || config == storeConfig.value) return
+        storeConfig.value = config
+        prefs.edit().putString("region", config.region).putString("device", config.deviceName).apply()
+        client = PicoStoreClient(config = config)
+        account = StoreAccountFactory.create(this, config)
+        auth.value = null
+        email.value = ""
+        selected.value = null
+        installPromptName.value = null
+        originalWarningName.value = null
+        pendingInstallation = null
+        downloadProgress.value = null
+        pendingPurchase = null
+        items.value = seedEntries.map { it.copy(info = null) }
+        restoreSession()
+        refreshCatalog()
     }
 
     private fun restoreSession() {
@@ -213,11 +242,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshCatalog() {
+        val config = storeConfig.value
+        val requestClient = client
+        val entries = items.value
         worker.execute {
-            items.value.forEach { entry ->
+            entries.forEach { entry ->
                 val copies = installation.installed(entry.target.packageName)
-                runCatching { client.item(entry.target) }.onSuccess { info ->
-                    runOnUiThread { items.value = items.value.map { if (it.target == entry.target) it.copy(info = info, installed = copies) else it } }
+                runCatching { requestClient.item(entry.target) }.onSuccess { info ->
+                    runOnUiThread {
+                        if (storeConfig.value == config) items.value = items.value.map {
+                            if (it.target == entry.target) it.copy(info = info, installed = copies) else it
+                        }
+                    }
                 }
             }
         }
@@ -416,7 +452,9 @@ class MainActivity : ComponentActivity() {
 
     private fun sendCode(address: String) = work {
         account.sendCode(address)
-        runOnUiThread { message.value = getString(R.string.code_sent) }
+        runOnUiThread {
+            message.value = getString(if (storeConfig.value.region == "cn") R.string.sms_code_sent else R.string.code_sent)
+        }
     }
 
     private fun login(address: String, code: String) = work {

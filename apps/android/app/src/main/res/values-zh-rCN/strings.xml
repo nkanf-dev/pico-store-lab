@@ -10,6 +10,8 @@
     <string name="working">正在处理…</string>
     <string name="account">PICO 账号</string>
     <string name="email">邮箱</string>
+    <string name="mobile_number">手机号（+86）</string>
+    <string name="cn_account_description">使用已有 PICO 国区账号，通过短信验证码登录。</string>
     <string name="send_code">发送验证码</string>
     <string name="verification_code">验证码</string>
     <string name="sign_in">登录</string>
@@ -40,8 +42,13 @@
     <string name="theme_light">主题：浅色</string>
     <string name="theme_dark">主题：深色</string>
     <string name="settings">设置</string>
-    <string name="settings_description">配置此应用的本地显示偏好。</string>
+    <string name="settings_description">配置商店区域、设备机型和本地显示偏好。</string>
     <string name="theme">主题</string>
+    <string name="store_region">商店区域</string>
+    <string name="global_region">国际区</string>
+    <string name="china_region">中国区</string>
+    <string name="device_model">设备机型</string>
+    <string name="sms_code_sent">请查收短信验证码。</string>
     <string name="ready_to_install">下载完成，正在打开安装器…</string>
     <string name="installed">应用已安装。</string>
     <string name="install_failed">安装失败。</string>

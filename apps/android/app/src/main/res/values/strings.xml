@@ -10,6 +10,8 @@
     <string name="working">Working…</string>
     <string name="account">PICO account</string>
     <string name="email">Email</string>
+    <string name="mobile_number">Mobile number (+86)</string>
+    <string name="cn_account_description">Sign in with your existing PICO China account using an SMS code.</string>
     <string name="send_code">Send code</string>
     <string name="verification_code">Verification code</string>
     <string name="sign_in">Sign in</string>
@@ -40,8 +42,13 @@
     <string name="theme_light">Theme: Light</string>
     <string name="theme_dark">Theme: Dark</string>
     <string name="settings">Settings</string>
-    <string name="settings_description">Configure the app’s local display preferences.</string>
+    <string name="settings_description">Configure store region, device model, and local display preferences.</string>
     <string name="theme">Theme</string>
+    <string name="store_region">Store region</string>
+    <string name="global_region">Global</string>
+    <string name="china_region">China</string>
+    <string name="device_model">Device model</string>
+    <string name="sms_code_sent">Check your text messages for the verification code.</string>
     <string name="ready_to_install">Download complete. Opening installer…</string>
     <string name="installed">App installed.</string>
     <string name="install_failed">Installation failed.</string>

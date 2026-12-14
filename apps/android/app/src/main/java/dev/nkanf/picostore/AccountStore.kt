@@ -11,10 +11,13 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-internal class AccountStore(context: Context) {
+internal class AccountStore(context: Context, region: String = "global") {
     private val legacy = context.getSharedPreferences("pico_account", Context.MODE_PRIVATE)
-    private val file = AtomicFile(File(context.noBackupFilesDir, "pico-session"))
-    private val alias = "dev.nkanf.picostore.session.v1"
+    private val file = AtomicFile(File(context.noBackupFilesDir,
+        if (region == "global") "pico-session" else "pico-session-$region"))
+    private val alias = if (region == "global") "dev.nkanf.picostore.session.v1"
+        else "dev.nkanf.picostore.session.v1.$region"
+    private val migrateLegacy = region == "global"
 
     private fun keyStore() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
@@ -52,12 +55,12 @@ internal class AccountStore(context: Context) {
     @Synchronized
     fun load(): String? {
         // A failed migration must never fall back to using the old plaintext session.
-        val previous = legacy.getString("session", null)
+        val previous = if (migrateLegacy) legacy.getString("session", null) else null
         if (previous != null) {
             try {
                 if (!hasSession()) save(previous)
             } finally {
-                check(legacy.edit().remove("session").commit())
+                if (migrateLegacy) check(legacy.edit().remove("session").commit())
             }
         }
         if (!hasSession()) return null
@@ -72,7 +75,7 @@ internal class AccountStore(context: Context) {
 
     @Synchronized
     fun clear() {
-        check(legacy.edit().remove("session").commit())
+        if (migrateLegacy) check(legacy.edit().remove("session").commit())
         file.delete()
         check(!hasSession())
         keyStore().deleteEntry(alias)
