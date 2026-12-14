@@ -394,6 +394,32 @@ test('concurrent region saves and logout merge instead of overwriting a stale va
   } finally { db.close(); }
 });
 
+test('session reads renew D1 at most once per refresh interval', async () => {
+  const db = openLocalD1();
+  const key = await deriveSessionKey(SESSION_SECRET);
+  const start = new Date('2026-10-01T00:00:00Z');
+  try {
+    const { token } = await createSession(db, key, {
+      region: 'global', auth: { uid: '1', cookies: {} }, now: start,
+    });
+    const cookie = `psl_session=${token}`;
+    const initial = await db.prepare('SELECT last_used_at, expires_at FROM sessions').bind().first();
+    const recent = await readSession(db, key, cookie, new Date('2026-10-01T00:30:00Z'));
+    assert.equal(recent.expiresAt, initial.expires_at);
+    assert.deepEqual(await db.prepare('SELECT last_used_at, expires_at FROM sessions').bind().first(), initial);
+
+    const renewed = await readSession(db, key, cookie, new Date('2026-10-01T02:00:00Z'));
+    assert.equal(renewed.expiresAt, '2026-10-31T02:00:00.000Z');
+    const renewedRow = await db.prepare('SELECT last_used_at, expires_at FROM sessions').bind().first();
+    assert.equal(renewedRow.last_used_at, '2026-10-01T02:00:00.000Z');
+    assert.equal(renewedRow.expires_at, renewed.expiresAt);
+
+    const recentAgain = await readSession(db, key, cookie, new Date('2026-10-01T02:30:00Z'));
+    assert.equal(recentAgain.expiresAt, renewed.expiresAt);
+    assert.deepEqual(await db.prepare('SELECT last_used_at, expires_at FROM sessions').bind().first(), renewedRow);
+  } finally { db.close(); }
+});
+
 test('an invalid logout region is rejected without clearing the global session', async () => {
   const env = testEnv();
   const { stub } = upstreamStub();
