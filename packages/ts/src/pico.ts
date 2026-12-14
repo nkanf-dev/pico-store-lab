@@ -8,6 +8,7 @@ export const CN_WEB_STORE_HOST = 'https://store.picoxr.com';
 export const OFFICIAL_STORE_URL = `https://store-global.picoxr.com/jp/detail/1/${PICO_ITEM_ID}`;
 
 export type StoreRegion = 'global' | 'cn';
+export const SUPPORTED_DEVICES = ['B3110', 'A9210', 'A8A10', 'A8110', 'A7H10'] as const;
 
 // Validated mainland-China client identity, ported from the Python SDK's
 // `StoreConfig.for_region("cn")` (B3110 / app 8562 / passport aid 305817).
@@ -34,6 +35,11 @@ export function validateRegion(region: string): StoreRegion {
 export function storeOptionsForRegion(region: StoreRegion): StoreOptions {
   validateRegion(region);
   return region === 'cn' ? { ...CN_STORE_OPTIONS } : {};
+}
+
+export function storeOptionsForDevice(device: string, options: StoreOptions = {}): StoreOptions {
+  if (!(SUPPORTED_DEVICES as readonly string[]).includes(device)) throw new Error('unsupported PICO device');
+  return { ...options, deviceName: device };
 }
 export interface StoreTarget { itemId: string; packageName: string; name?: string }
 export const DEFAULT_TARGET: StoreTarget = { itemId: PICO_ITEM_ID, packageName: PICO_PACKAGE, name: 'VRChat' };

@@ -18,6 +18,7 @@ CN_SSO_HOST = "https://sso.picoxr.com"
 OFFICIAL_STORE_URL = f"https://store-global.picoxr.com/jp/detail/1/{PICO_ITEM_ID}"
 STORE_VERSION = "401200000"
 DEVICE_NAME = "A9210"
+SUPPORTED_DEVICES = ("B3110", "A9210", "A8A10", "A8110", "A7H10")
 StoreRegion = Literal["global", "cn"]
 PriceFilter = Literal["free", "paid"]
 

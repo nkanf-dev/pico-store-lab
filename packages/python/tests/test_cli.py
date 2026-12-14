@@ -79,6 +79,17 @@ class CliTests(unittest.TestCase):
             self.assertEqual(main(args + ["logout"]), 0)
             clear.assert_called_once_with("cn")
 
+    def test_unknown_device_fails_before_creating_a_client(self) -> None:
+        """The CLI exposes the same five device models as the native apps."""
+        with (
+            patch("pico_store_lab.cli.PicoStoreClient") as factory,
+            redirect_stderr(io.StringIO()),
+            self.assertRaises(SystemExit) as caught,
+        ):
+            main(["--device", "unknown", "search", "x"])
+        self.assertEqual(caught.exception.code, 2)
+        factory.assert_not_called()
+
     def test_wrong_channel_fails_before_code_prompt_or_transport(self) -> None:
         """A mistyped region must not cause a request to a different account service."""
         for args in (

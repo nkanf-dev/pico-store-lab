@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   CN_ACCOUNT_HOST, CN_STORE_HOST, encodeAccountField, makeAccountRequest, makeMobileAccountRequest,
-  makeSearchRequest, storeOptionsForRegion, validateRegion,
+  makeSearchRequest, storeOptionsForDevice, storeOptionsForRegion, validateRegion,
 } from '../dist/index.js';
 
 // Reverse of the SDK's XOR field encoding so tests can assert the decoded form.
@@ -31,6 +31,15 @@ test('region presets select the validated China client identity', () => {
   assert.equal(cn.manifestVersionCode, '401000505');
   assert.equal(validateRegion('cn'), 'cn');
   assert.throws(() => validateRegion('eu'), /region must be/);
+});
+
+test('device presets cover Space Pro and reject unknown models', () => {
+  const options = storeOptionsForDevice('B3110', storeOptionsForRegion('cn'));
+  assert.equal(options.deviceName, 'B3110');
+  assert.equal(options.storeHost, CN_STORE_HOST);
+  const url = new URL(makeSearchRequest('视频', options).url);
+  assert.equal(url.searchParams.get('device_name'), 'B3110');
+  assert.throws(() => storeOptionsForDevice('unknown'), /unsupported PICO device/);
 });
 
 test('China search targets the CN aggregation endpoint', () => {

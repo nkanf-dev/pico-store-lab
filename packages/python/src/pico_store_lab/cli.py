@@ -11,7 +11,7 @@ from pathlib import Path
 
 from pico_store_lab import credentials
 from pico_store_lab.client import PicoStoreClient
-from pico_store_lab.protocol import StoreConfig, StoreTarget
+from pico_store_lab.protocol import SUPPORTED_DEVICES, StoreConfig, StoreTarget
 
 LOCALES = ("en", "zh-CN")
 
@@ -126,7 +126,7 @@ def build_parser(locale: str = "en") -> argparse.ArgumentParser:
         default="global",
         help=texts["region_help"],
     )
-    parser.add_argument("--device", help=texts["device_help"])
+    parser.add_argument("--device", choices=SUPPORTED_DEVICES, help=texts["device_help"])
     sub = parser.add_subparsers(dest="command", required=True)
 
     search = sub.add_parser("search", help=texts["search_help"])
