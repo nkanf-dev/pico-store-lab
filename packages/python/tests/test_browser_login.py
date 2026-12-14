@@ -390,6 +390,8 @@ class BrowserCleanupTests(unittest.TestCase):
     """A browser that ignores termination is still killed and cleanup continues."""
 
     def test_terminate_timeout_falls_through_to_kill(self) -> None:
+        """A stuck process is killed after graceful termination times out."""
+
         class _StuckProcess:
             def __init__(self) -> None:
                 self.return_code: int | None = None
