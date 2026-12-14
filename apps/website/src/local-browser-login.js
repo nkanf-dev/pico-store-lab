@@ -33,6 +33,7 @@ export const CN_ACCOUNT_INFO_URL =
   + '?aid=305817&device_platform=android&account_sdk_source=app&passport-sdk-version=30490';
 
 const LOGIN_TIMEOUT_MS = 300_000;
+const CDP_TIMEOUT_MS = 10_000;
 const POLL_MS = 800;
 
 export class BrowserLoginError extends Error {
@@ -192,7 +193,7 @@ async function pageTarget(port, deadline) {
   throw new BrowserLoginError('no_page_target');
 }
 
-class CdpSession {
+export class CdpSession {
   constructor(wsUrl) {
     this.wsUrl = wsUrl;
     this.ws = null;
@@ -201,11 +202,22 @@ class CdpSession {
 
   connect() {
     if (typeof WebSocket === 'undefined') return Promise.reject(new BrowserLoginError('websocket_unavailable'));
-    this.ws = new WebSocket(this.wsUrl);
+    const ws = this.ws = new WebSocket(this.wsUrl);
     return new Promise((resolvePromise, rejectPromise) => {
-      const fail = () => rejectPromise(new BrowserLoginError('cdp_closed'));
-      this.ws.addEventListener('open', () => resolvePromise(), { once: true });
-      this.ws.addEventListener('error', fail, { once: true });
+      const cleanup = () => {
+        clearTimeout(timer);
+        ws.removeEventListener('open', onOpen);
+        ws.removeEventListener('error', fail);
+      };
+      const onOpen = () => { cleanup(); resolvePromise(); };
+      const fail = () => { cleanup(); rejectPromise(new BrowserLoginError('cdp_closed')); };
+      const timer = setTimeout(() => {
+        cleanup();
+        ws.close();
+        rejectPromise(new BrowserLoginError('cdp_timeout'));
+      }, CDP_TIMEOUT_MS);
+      ws.addEventListener('open', onOpen, { once: true });
+      ws.addEventListener('error', fail, { once: true });
     }).then(async () => {
       await this.call('Page.enable');
       await this.call('Network.enable');
@@ -213,8 +225,13 @@ class CdpSession {
   }
 
   call(method, params = {}) {
+    const ws = this.ws;
     return new Promise((resolvePromise, rejectPromise) => {
       const id = ++this.nextId;
+      const cleanup = () => {
+        clearTimeout(timer);
+        ws.removeEventListener('message', onMessage);
+      };
       const onMessage = (event) => {
         let message;
         try {
@@ -223,12 +240,21 @@ class CdpSession {
           return;
         }
         if (message.id !== id) return;
-        this.ws.removeEventListener('message', onMessage);
+        cleanup();
         if (message.error) rejectPromise(new BrowserLoginError('cdp_error'));
         else resolvePromise(message.result ?? {});
       };
-      this.ws.addEventListener('message', onMessage);
-      this.ws.send(JSON.stringify({ id, method, params }));
+      const timer = setTimeout(() => {
+        cleanup();
+        rejectPromise(new BrowserLoginError('cdp_timeout'));
+      }, CDP_TIMEOUT_MS);
+      ws.addEventListener('message', onMessage);
+      try {
+        ws.send(JSON.stringify({ id, method, params }));
+      } catch (error) {
+        cleanup();
+        rejectPromise(error);
+      }
     });
   }
 

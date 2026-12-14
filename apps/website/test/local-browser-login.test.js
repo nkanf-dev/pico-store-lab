@@ -6,6 +6,7 @@ import test from 'node:test';
 import {
   CN_ACCOUNT_INFO_URL,
   CN_LOGIN_START_URL,
+  CdpSession,
   canonicalDomain,
   domainOk,
   findBrowser,
@@ -60,6 +61,33 @@ test('pickSessionCookies keeps session cookies and prefers the picoxr.com domain
     sid_tt: 'cn-tt',
     sid_guard: 'guard',
   });
+});
+
+test('CDP connect and command calls reject instead of hanging', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  class SilentWebSocket {
+    addEventListener() {}
+    removeEventListener() {}
+    send() {}
+    close() {}
+  }
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'WebSocket');
+  Object.defineProperty(globalThis, 'WebSocket', { configurable: true, writable: true, value: SilentWebSocket });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'WebSocket', original);
+    else delete globalThis.WebSocket;
+  });
+
+  const connecting = new CdpSession('ws://127.0.0.1/silent');
+  const connect = assert.rejects(connecting.connect(), error => error.code === 'cdp_timeout');
+  t.mock.timers.tick(10_000);
+  await connect;
+
+  const calling = new CdpSession('ws://127.0.0.1/silent');
+  calling.ws = new SilentWebSocket();
+  const call = assert.rejects(calling.call('Network.getAllCookies'), error => error.code === 'cdp_timeout');
+  t.mock.timers.tick(10_000);
+  await call;
 });
 
 test('findBrowser checks the 32-bit Program Files (x86) for Edge on Windows', t => {
