@@ -2,9 +2,12 @@
 
 所有重要变更遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
-## [未发布]
+## [0.3.0] - 2026-12-14
 
 ### 新增
+
+- 桌面端与 Android 新增与网站一致的全球 / 中国区切换，以及 PICO Space Pro（B3110）、PICO 4 Ultra（A9210）、PICO 4 Pro（A8A10）、PICO 4（A8110）、PICO Neo3（A7H10）五款机型切换。切换后会重建商店客户端并刷新目录数据；中国区使用短信验证码登录，保存的凭据按区域隔离。
+- Rust 与 Kotlin SDK 新增区域预设、设备型号校验、中国手机号登录和会话区域校验；TypeScript 新增 `storeOptionsForDevice`，Python CLI 的 `--device` 支持相同五款机型。
 
 - 网站与 TypeScript SDK 支持中国商店。网页下载面板新增**全球 / 中国**切换；搜索与应用详情匿名可用，并按区域访问 `appstore-cn.picoxr.com`；中国登录使用 `matrix-cn.picovr.com` 的手机短信验证码；会话按区域隔离，全球（邮箱）与中国（手机号）登录可以同时存在，每次下载各自使用对应区域的授权。SDK 新增 `StoreRegion`、`storeOptionsForRegion`、`makeMobileAccountRequest`，以及客户端的 `sendMobileCode` / `loginMobile`，中国客户端身份固定为 B3110 设备档案。
 

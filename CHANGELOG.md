@@ -2,9 +2,12 @@
 
 All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and semantic versioning.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-14
 
 ### Added
+
+- Desktop and Android now provide the same Global / China region selection and PICO Space Pro (B3110), PICO 4 Ultra (A9210), PICO 4 Pro (A8A10), PICO 4 (A8110), and PICO Neo3 (A7H10) device selection as the website. Switching either option rebuilds the store client and refreshes catalog data; China sign-in uses SMS verification, and saved credentials are scoped to their region.
+- Rust and Kotlin SDKs add region presets, validated device selection, China mobile sign-in, and session-region checks. TypeScript adds `storeOptionsForDevice`, while Python CLI `--device` accepts the same five models.
 
 - Website and TypeScript SDK support the China store. The web download panel gains a **Global / China** switch; search and app details are anonymous and region-scoped against `appstore-cn.picoxr.com`, China sign-in uses a mobile SMS code against `matrix-cn.picovr.com`, and sessions are isolated per region so a global (email) and a China (mobile) login can coexist while each download is authorized against its own region. The SDK adds `StoreRegion`, `storeOptionsForRegion`, `makeMobileAccountRequest`, and client `sendMobileCode`/`loginMobile`, with the China client identity pinned to the B3110 device profile.
 
