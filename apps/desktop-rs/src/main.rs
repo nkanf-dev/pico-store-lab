@@ -47,6 +47,14 @@ const PAPER: u32 = 0xf1f0e8;
 const INK: u32 = 0x191b16;
 const ACCENT: u32 = 0xb63a20;
 const MUTED: u32 = 0x61665b;
+const UPDATE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+
+fn update_agent() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .timeout_global(Some(UPDATE_TIMEOUT))
+        .build()
+        .into()
+}
 
 #[derive(Clone, Copy)]
 struct Message(&'static str, &'static str);
@@ -393,7 +401,7 @@ impl Desktop {
         self.run(
             Message("Checking for updates…", "正在检查更新…"),
             || {
-                let mut response = ureq::get(&ProjectLinks::load().latest_release_api())
+                let mut response = update_agent().get(&ProjectLinks::load().latest_release_api())
                     .header("User-Agent", "pico-store-desktop")
                     .call()?;
                 let release: serde_json::Value =
@@ -1026,4 +1034,14 @@ fn main() {
             })
             .detach();
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn update_checks_have_a_finite_timeout() {
+        assert_eq!(update_agent().config().timeouts().global, Some(UPDATE_TIMEOUT));
+    }
 }

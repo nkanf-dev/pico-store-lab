@@ -17,6 +17,16 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
 use std::time::Duration;
 
+const HTTP_TIMEOUT: Duration = Duration::from_secs(30);
+const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(300);
+
+fn http_agent(timeout: Duration) -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .timeout_global(Some(timeout))
+        .build()
+        .into()
+}
+
 pub struct StoreResponse {
     pub body: String,
     pub token: String,
@@ -36,8 +46,9 @@ impl Transport for HttpTransport {
             return Err(SdkError("at least one request attempt required".into()));
         }
         let mut last_error = String::new();
+        let agent = http_agent(HTTP_TIMEOUT);
         for attempt in 0..retries {
-            let mut builder = ureq::post(&request.url);
+            let mut builder = agent.post(&request.url);
             for (key, value) in &request.headers {
                 builder = builder.header(key, value);
             }
@@ -386,7 +397,7 @@ pub fn download_verified_apk(info: &DownloadInfo, output: &Path) -> Result<(), S
         output,
         |temporary| {
             let start = temporary.size()?;
-            let mut builder = ureq::get(&info.url);
+            let mut builder = http_agent(DOWNLOAD_TIMEOUT).get(&info.url);
             if start > 0 {
                 builder = builder.header("Range", format!("bytes={start}-"));
             }
@@ -723,6 +734,18 @@ mod tests {
     use super::*;
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicBool, Ordering};
+
+    #[test]
+    fn http_requests_have_finite_timeouts() {
+        assert_eq!(
+            http_agent(HTTP_TIMEOUT).config().timeouts().global,
+            Some(Duration::from_secs(30))
+        );
+        assert_eq!(
+            http_agent(DOWNLOAD_TIMEOUT).config().timeouts().global,
+            Some(Duration::from_secs(300))
+        );
+    }
 
     struct FixtureTransport;
 
