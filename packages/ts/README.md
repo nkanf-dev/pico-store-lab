@@ -22,7 +22,7 @@ const client = new PicoStoreClient({ deviceName: 'YOUR_DEVICE', language: 'en',
   zone: 'Europe/London', webRegion: 'uk' });
 ```
 
-`StoreOptions` also exposes `storeHost`, `accountHost`, `webStoreHost`, `manifestVersionCode`, `appId`, `clientType`, `passportAid`, and `devicePlatform`. Defaults are the observed A9210/Japanese-language overseas-store request profile; a `StoreTarget` from search supplies the app ID and package name. `download()` checks ownership, acquires an available free offer if needed, and only then requests download metadata. Paid offers must be purchased through the official store first.
+`StoreOptions` also exposes `region`, `storeHost`, `accountHost`, `webStoreHost`, `manifestVersionCode`, `appId`, `clientType`, `passportAid`, and `devicePlatform`. Use `storeOptionsForRegion('cn')` for the China store and `storeOptionsForDevice('A8A10', options)` for the shared B3110/A9210/A8A10/A8110/A7H10 models. Authenticated requests reject sessions whose `region` does not match the client. Defaults are the observed A9210/Japanese-language overseas-store request profile; a `StoreTarget` from search supplies the app ID and package name. `download()` checks ownership, acquires an available free offer if needed, and only then requests download metadata. Paid offers must be purchased through the official store first.
 
 `email` and `codeFromUser` come from your app's UI. The high-level client performs network requests only when its methods are called. You can inject a transport; the low-level protocol API stays public.
 
