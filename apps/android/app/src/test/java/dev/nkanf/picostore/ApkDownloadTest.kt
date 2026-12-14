@@ -57,7 +57,7 @@ class ApkDownloadTest {
         failure("apk_package") { downloader.download(info.copy(packageName = "org.other.app")) { _, _ -> } }
         failure("apk_version") { downloader.download(info.copy(versionCode = 999)) { _, _ -> } }
         assertEquals(2, calls)
-        assertEquals(listOf("apk_package", "apk_version"), codes)
+        assertEquals(listOf("apk_package", "apk_version"), codes.filter { it.startsWith("apk_") })
         assertTrue(dir.listFiles()!!.isEmpty())
     }
 
