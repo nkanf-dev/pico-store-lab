@@ -82,7 +82,7 @@ async function followServiceRedirect(redirectUrl, cookies, fetchImpl) {
     } catch {
       return;
     }
-    if (!FOLLOW_HOSTS.has(target.hostname)) return;
+    if (target.protocol !== 'https:' || !FOLLOW_HOSTS.has(target.hostname)) return;
     let response;
     try {
       response = await fetchImpl(target, {

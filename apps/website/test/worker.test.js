@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { PICO_ITEM_ID } from '@nkanf-dev/pico-store-sdk/pico';
 import { apkResponse } from '../src/delivery.js';
+import { loginWithCnSso } from '../src/cn-sso.js';
 import { openLocalD1 } from '../src/local-db.js';
 import worker, { checkForRelease } from '../src/worker.js';
 import { readReleaseState, recordReleaseFailure, recordReleaseSuccess } from '../src/store.js';
@@ -462,6 +463,20 @@ test('China SMS follows the SSO service redirect to collect store cookies', asyn
       assert.equal(state.regions.cn.authenticated, true);
     });
   } finally { env.DB.close(); }
+});
+
+test('China SSO never forwards session cookies to an HTTP redirect', async () => {
+  const calls = [];
+  const auth = await loginWithCnSso('13000000000', '123456', {
+    mobileTicket: 'mobile_ticket_HTTPSONLY',
+  }, async (url, init) => {
+    calls.push({ url: String(url), init });
+    return Response.json({ error_code: 0, data: { redirect_url: 'http://store.picoxr.com/' } }, {
+      headers: { 'set-cookie': 'sessionid=web-session; Path=/; HttpOnly' },
+    });
+  });
+  assert.equal(auth.cookies.sessionid, 'web-session');
+  assert.equal(calls.length, 1, 'the insecure redirect must not be fetched');
 });
 
 test('China SMS login requires the ticket returned by send-code', async () => {
